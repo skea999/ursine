@@ -50,6 +50,8 @@ pub enum ModuleId {
     Apparmor,
     /// Runtime detection through Tracee (SPEC-tracee).
     Tracee,
+    /// Linux audit framework, read-only views (SPEC-auditd).
+    Auditd,
 }
 
 impl ModuleId {
@@ -78,6 +80,7 @@ impl ModuleId {
             Self::Booster => "booster",
             Self::Apparmor => "apparmor",
             Self::Tracee => "tracee",
+            Self::Auditd => "auditd",
         }
     }
 }
@@ -119,6 +122,7 @@ mod tests {
             ModuleId::Booster,
             ModuleId::Apparmor,
             ModuleId::Tracee,
+            ModuleId::Auditd,
         ] {
             let s = serde_json::to_string(&m).unwrap();
             let back: ModuleId = serde_json::from_str(&s).unwrap();

@@ -480,6 +480,20 @@ Requires the `tracee` package (`apk add tracee`).
 - `enable` mode = remove the `disable/` symlink + reload (there is no
   aa-enable command).
 
+### auditd
+
+`auditd_status`, `auditd_search [key=…] [message_type=…] [since=…]
+[failed_only=true] [limit=…]`, `auditd_report [since=…]` (SPEC-auditd).
+Read-only: nothing is changed, so no `--yes` is needed.
+
+- `since` takes an `ausearch` keyword only: `recent`, `this-hour`, `today`,
+  `yesterday`, `this-week`, `this-month`, `boot`.
+- `key` is 1 to 64 characters from letters, digits, `_` and `-`.
+- `message_type` must be one of the listed audit record types (for
+  example `USER_LOGIN`, `EXECVE`, `CONFIG_CHANGE`); other values are refused.
+- `limit` is 1 to 1000 (default 200); the newest matches are kept.
+- Needs `auditctl`, `ausearch` and `aureport` (`apk add audit`).
+
 ## Target users
 
 The `--as-user` option:

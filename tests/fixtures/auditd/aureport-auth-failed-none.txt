@@ -1,0 +1,7 @@
+
+Failed Authentication Summary Report
+=============================
+total  acct
+=============================
+<no events of interest were found>
+

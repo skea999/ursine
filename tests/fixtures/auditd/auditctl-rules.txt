@@ -1,0 +1,2 @@
+-w /etc/shadow -p wa -k identity
+-a always,exit -F arch=b64 -S execve -k exec

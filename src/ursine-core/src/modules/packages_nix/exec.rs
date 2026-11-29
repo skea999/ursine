@@ -1252,6 +1252,33 @@ pub async fn run_root_program_tolerant(
     timeout: Duration,
     input: Option<&str>,
 ) -> Result<ProcessOutcome, ApiError> {
+    run_tolerant(program, args, timeout, input, OutputPolicy::Truncate).await
+}
+
+/// [`run_root_program_tolerant`] that keeps the whole stdout (bounded at
+/// `MAX_COMPLETE_OUTPUT`): a search result must not be cut mid-event.
+pub async fn run_root_program_tolerant_complete(
+    program: &str,
+    args: &[&str],
+    timeout: Duration,
+) -> Result<ProcessOutcome, ApiError> {
+    run_tolerant(
+        program,
+        args,
+        timeout,
+        None,
+        OutputPolicy::Complete(MAX_COMPLETE_OUTPUT),
+    )
+    .await
+}
+
+async fn run_tolerant(
+    program: &str,
+    args: &[&str],
+    timeout: Duration,
+    input: Option<&str>,
+    policy: OutputPolicy,
+) -> Result<ProcessOutcome, ApiError> {
     if !is_safe_atom(program) {
         return Err(ApiError::invalid("invalid program"));
     }
@@ -1263,7 +1290,7 @@ pub async fn run_root_program_tolerant(
         cmd.arg(arg);
     }
     let input = input.map(|text| text.as_bytes().to_vec());
-    let output = run_command(cmd, timeout, OutputPolicy::Truncate, input).await?;
+    let output = run_command(cmd, timeout, policy, input).await?;
     Ok(ProcessOutcome {
         code: output.status.code().unwrap_or(-1),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),

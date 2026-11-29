@@ -904,6 +904,29 @@ pub enum Action {
     ApparmorEasyprofList {
         what: String,
     },
+
+    // -- auditd (SPEC-auditd, read-only) --
+    /// Kernel audit status (`auditctl -s`) and the loaded rules (`-l`).
+    AuditdStatus,
+    /// Search the audit logs (`ausearch --input-logs --format text`).
+    AuditdSearch {
+        #[serde(default)]
+        key: Option<String>,
+        #[serde(default)]
+        message_type: Option<String>,
+        /// One of ausearch's keywords (`recent`, `today`, ...).
+        #[serde(default)]
+        since: Option<String>,
+        #[serde(default)]
+        failed_only: bool,
+        #[serde(default)]
+        limit: Option<u32>,
+    },
+    /// Summary tables of the audit logs (`aureport`).
+    AuditdReport {
+        #[serde(default)]
+        since: Option<String>,
+    },
 }
 
 /// Wire default for `ThemeApply.show_minimize` (trio on).

@@ -895,6 +895,7 @@ dispatch_per_module!(dispatch_crontab => ModuleId::Crontab);
 dispatch_per_module!(dispatch_booster => ModuleId::Booster);
 dispatch_per_module!(dispatch_apparmor => ModuleId::Apparmor);
 dispatch_per_module!(dispatch_tracee => ModuleId::Tracee);
+dispatch_per_module!(dispatch_auditd => ModuleId::Auditd);
 
 // ---- depth: cross-module legality, audit sweep, shapes, boundaries ----
 
@@ -922,6 +923,7 @@ const ALL_MODULES: &[ModuleId] = &[
     ModuleId::Booster,
     ModuleId::Apparmor,
     ModuleId::Tracee,
+    ModuleId::Auditd,
 ];
 
 /// Every sample action, called in a DIFFERENT module, must fail: either

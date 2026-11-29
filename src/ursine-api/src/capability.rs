@@ -50,11 +50,13 @@ pub enum Capability {
     Apparmor,
     /// `tracee` binary present (SPEC-tracee, `FeralOS` package `tracee`).
     Tracee,
+    /// `auditctl`, `ausearch` and `aureport` present (SPEC-auditd).
+    Auditd,
 }
 
 impl Capability {
     /// Every capability the daemon probes, in display order.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Btrbk,
         Self::Btrfs,
         Self::Nix,
@@ -75,6 +77,7 @@ impl Capability {
         Self::Booster,
         Self::Apparmor,
         Self::Tracee,
+        Self::Auditd,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -99,6 +102,7 @@ impl Capability {
             Self::Booster => "booster",
             Self::Apparmor => "apparmor",
             Self::Tracee => "tracee",
+            Self::Auditd => "auditd",
         }
     }
 }
@@ -146,7 +150,7 @@ mod tests {
 
     #[test]
     fn all_capabilities_are_listed_once() {
-        assert_eq!(Capability::ALL.len(), 20);
+        assert_eq!(Capability::ALL.len(), 21);
         assert!(Capability::ALL.contains(&Capability::Apk));
         assert!(Capability::ALL.contains(&Capability::Flatpak));
         assert!(Capability::ALL.contains(&Capability::Theming));
