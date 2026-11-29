@@ -6,6 +6,15 @@
 See `state/session-state.json` for current goals, decisions, risks, and next actions.
 See `AGENTS.md` for project context and milestone history.
 
+## Release 0.50.0 — security stack modules + 10 issues (2026-11-29)
+
+**Status**: tag `v0.50.0` at `6b0f082`, main CI `46312405849` and tag CI `46316479892` green, release assets published (musl tarball + flake source), nix pin `01eabae`; feralos-aports `ursine` 0.50.0 (PR #5). Main now `0.51.0-dev`. Host update pending: user runs `scripts/test-host.sh` after the tag.
+
+- Five new modules (FeralOS complete-security stack, user decision 2026-11-29): `tracee` (#57), `auditd` (#58), `fail2ban` (#59), `aide` (#60), `lynis` (#61). Specs: `docs/specs/SPEC-{tracee,auditd,fail2ban,aide,lynis}.md`.
+- Issues #38-#47 fixed (#48-#56), all closed.
+- Not verified on a real FeralOS machine: tracee events (fixtures from tracee v0.24.1 source; eBPF cannot run in the CI container), `auditctl -s/-l` output (from audit 4.1.2 source; no kernel audit socket in a container), `wallpaper_set` against a live Wayle session, the five GUI screens on a display. `ausearch`/`aureport`, aide, fail2ban and lynis outputs were captured from the real tools in the CI container.
+- Deferred by design: audit rule editing (`-e 2` immutable, package-owned), `TRACEE_ARGS` editing (sourced as root shell code), service start/stop for auditd/fail2ban/tracee (Services module).
+
 ## Release 0.49.0 — open-issue backlog + action catalogue (2026-11-23)
 
 **Status**: tag `v0.49.0` at `bc7f8ce`, tag CI `45230005789` green, release assets published (musl tarball + flake source), nix pin `86bc581`. Host update pending: user runs `scripts/test-host.sh` after the tag.
