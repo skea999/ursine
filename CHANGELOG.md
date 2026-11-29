@@ -19,6 +19,7 @@
   with `-e 2`). Capability `Auditd` (`apk add audit`); parity in the same
   task: "System audit" GUI screen and `ursinectl auditd` actions.
 
+- **`aide` module: file integrity** (`ursine-api`, `ursine-core`, `ursine`, `ursinectl`): status of the AIDE baseline, check, create and update as jobs in the terminal box, with baseline replacement behind confirmation and one rotated backup (SPEC-aide). Capability `Aide` (fix `apk add aide`).
 - **Read-only credentials and client identity** (`ursine-api`, `ursine-core`,
   `ursinectl`, GUI): the `auth` handshake takes optional `read_only` and
   `client` fields, the daemon keeps both on the RAM-only session, and

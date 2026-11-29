@@ -1,0 +1,5 @@
+total 8
+drwxr-xr-x    2 root     root            76 Nov 29 17:50 .
+drwxr-xr-x    4 root     root             8 Nov 29 17:50 ..
+-rw-------    1 root     root           496 Nov 29 17:50 aide.db
+-rw-------    1 root     root           497 Nov 29 17:50 aide.db.new

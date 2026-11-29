@@ -5,6 +5,7 @@
 //! compile error (see `docs/specs/SPEC-protocol.md`).
 
 pub mod action;
+pub mod aide;
 pub mod apparmor;
 pub mod auditd;
 pub mod bluetooth;
@@ -37,6 +38,7 @@ pub mod tracee;
 pub mod users;
 
 pub use action::Action;
+pub use aide::{AideLastCheck, AideOutcome, AideStatus};
 pub use apparmor::{
     ApparmorCheck, ApparmorFile, ApparmorOutput, ApparmorProfile, ApparmorProfileFile, ApparmorView,
 };

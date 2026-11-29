@@ -1,0 +1,62 @@
+Start timestamp: 2026-11-29 17:50:49 +0000 (AIDE 0.19.5)
+AIDE found differences between database and filesystem!!
+
+Summary:
+  Total number of entries:	3
+  Added entries:		1
+  Removed entries:		1
+  Changed entries:		1
+
+---------------------------------------------------
+Added entries:
+---------------------------------------------------
+
+f+++++++++++++: /srv/t/etc/c.txt
+
+---------------------------------------------------
+Removed entries:
+---------------------------------------------------
+
+f-------------: /srv/t/etc/b.txt
+
+---------------------------------------------------
+Changed entries:
+---------------------------------------------------
+
+f > ... ....H : /srv/t/etc/a.txt
+
+---------------------------------------------------
+Detailed information about changes:
+---------------------------------------------------
+
+File: /srv/t/etc/a.txt
+ Size      : 4                                | 12
+ SHA256    : LIsI2lzmA5jh8Zrw5dzMdE3ydLgmq+WF | cQYFuUYoHiuZXW5Pa7nYi59yulE5WTv1
+             6rpoxSVDSAY=                     | hn7vWYTetaE=
+
+
+---------------------------------------------------
+The attributes of the (uncompressed) database(s):
+---------------------------------------------------
+
+/var/lib/aide/aide.db
+ SHA256    : +U68m6pdTnA6dkzqrH706cfHdO46KSeA
+             ARp+kq/XDlM=
+ SHA512    : 3SiHvjHf/4SDkDryi54xWFw9X+JuDDqk
+             xtOFHgKjllAgY95RftxJcq0uLYuZ5z8J
+             y/QXY6voiO5Vy5GzbiHArQ==
+ STRIBOG256: t4iL6Od3u7L8gYAiC+Yx9n1UsE6/KO56
+             NNV1ODmmzW8=
+ STRIBOG512: LTR4HX3VUIz5mCZQpEdL1EWVI3nJUbLb
+             HWwc4I8H2URqH+eD3w+L1CPxHNq9NNS9
+             fX1z+gYInhvyMD05ZLaVNQ==
+ SHA512/256: 5hO3UqLe6xdijfbVekjVatgSedB89B7E
+             SHHriG42HYQ=
+ SHA3-256  : NwZLXYccYtIl+iwuW10MCw6PpDIGEwzM
+             ov+RnLTTZRw=
+ SHA3-512  : PjXeUCQ5wMBgf5TnJFrj/fewGxmFgyrW
+             21YLjcebnC+vieE5yuUfVahpKDE/ZbIc
+             A0db3fhvcfV8tN0WNeklEg==
+
+
+End timestamp: 2026-11-29 17:50:49 +0000 (run time: 0m 0s)

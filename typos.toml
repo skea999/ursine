@@ -11,6 +11,8 @@ extend-exclude = [
   "supply-chain/**",
   "handoff/**",
   "state/**",
+  # Verbatim aide output (checksums, the "gost" algorithm name): not prose.
+  "tests/fixtures/aide/**",
 ]
 
 [default]

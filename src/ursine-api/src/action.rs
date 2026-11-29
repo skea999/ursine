@@ -954,6 +954,15 @@ pub enum Action {
         #[serde(default)]
         ignoreip: Option<Vec<String>>,
     },
+    // -- aide (SPEC-aide) --
+    /// Baseline status: config, database, last report, aide version.
+    AideStatus,
+    /// Compare the filesystem with the baseline (job; changes nothing).
+    AideCheck,
+    /// Accept the current filesystem as the new baseline (job; destructive).
+    AideUpdate,
+    /// Create the first baseline (job; refused when one exists).
+    AideInit,
 }
 
 /// Wire default for `ThemeApply.show_minimize` (trio on).

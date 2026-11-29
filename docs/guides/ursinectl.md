@@ -478,6 +478,20 @@ file is restored and the test output is returned. None needs `--yes`.
   whole directory. `apparmor_cleanprof` runs `aa-cleanprof -s --no-reload`,
   so it never waits on stdin.
 
+### aide
+
+`aide_status`, `aide_check`, `aide_init`, `aide_update` (SPEC-aide). The
+status answer is the baseline, the last report and the aide version; the
+three job actions answer `{job_id}` and stream their output to
+`ursinectl job_output` like the package jobs.
+
+- `aide_check` only compares: changes are reported in the output and the
+  job still exits 0 (an aide error exits non-zero with the aide code).
+- `aide_update` accepts the current files as the new baseline and needs
+  `--yes`. The previous baseline is kept as one backup copy.
+- `aide_init` creates the first baseline and refuses with a conflict when
+  one exists (use `aide_update`).
+
 - All profile paths must live under `/etc/apparmor.d` (canonicalized —
   symlinks cannot escape).
 - `apparmor_profile_set` refuses content that fails

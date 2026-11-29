@@ -1453,6 +1453,38 @@ const FAIL2BAN_SET_SETTINGS: ActionSpec = row(
         param("ignoreip", false),
     ],
 );
+// -- Aide --
+const AIDE_STATUS: ActionSpec = row(
+    "aide_status",
+    ModuleId::Aide,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+// a job: compares the tree with the baseline and never replaces it
+const AIDE_CHECK: ActionSpec = row(
+    "aide_check",
+    ModuleId::Aide,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+// replaces the trusted baseline with the current files: needs --yes
+const AIDE_UPDATE: ActionSpec = row(
+    "aide_update",
+    ModuleId::Aide,
+    Effect::Mutating,
+    Gate::Always,
+    &[],
+);
+// refused when a baseline already exists
+const AIDE_INIT: ActionSpec = row(
+    "aide_init",
+    ModuleId::Aide,
+    Effect::Mutating,
+    Gate::Never,
+    &[],
+);
 
 /// The catalogue, one row per `Action` variant, in declaration order.
 pub static ACTIONS: &[ActionSpec] = &[
@@ -1644,6 +1676,11 @@ pub static ACTIONS: &[ActionSpec] = &[
     FAIL2BAN_UNBAN,
     FAIL2BAN_SETTINGS,
     FAIL2BAN_SET_SETTINGS,
+    // -- Aide --
+    AIDE_STATUS,
+    AIDE_CHECK,
+    AIDE_UPDATE,
+    AIDE_INIT,
 ];
 
 impl Action {
@@ -1813,6 +1850,10 @@ impl Action {
             Self::Fail2banUnban { .. } => &FAIL2BAN_UNBAN,
             Self::Fail2banSettings => &FAIL2BAN_SETTINGS,
             Self::Fail2banSetSettings { .. } => &FAIL2BAN_SET_SETTINGS,
+            Self::AideStatus => &AIDE_STATUS,
+            Self::AideCheck => &AIDE_CHECK,
+            Self::AideUpdate => &AIDE_UPDATE,
+            Self::AideInit => &AIDE_INIT,
         }
     }
 

@@ -313,6 +313,15 @@ server state and jails, bans and unbans by address, and the Ursine-owned
 .I 90-ursine.conf
 values, which are config-tested before the server reloads.
 .TP
+.B aide
+aide_status, aide_check, aide_init, aide_update. File integrity through
+the aide CLI: the baseline is read from
+.I /etc/aide.conf
+(database paths must lie under
+.IR /var/lib/aide ).
+aide_check runs a job and reports changes without failing it; aide_update
+replaces the baseline after confirmation (\fB\-\-yes\fR) and keeps one backup copy.
+.TP
 .B booster
 booster_config_get, booster_config_set, booster_regenerate. Edits
 .I /etc/booster.yaml
@@ -409,7 +418,7 @@ The table shows the condition in the effect column, for example:
 .RE
 .SH DESTRUCTIVE ACTIONS
 Removing, deleting, rolling back, garbage collecting and applying
-restores/crontab/booster/apparmor/theme changes require
+restores/crontab/booster/apparmor/aide baseline/theme changes require
 .B \-\-yes
 (the CLI equivalent of the GUI confirmation). Dry-run and preview
 variants never do. Without the flag the CLI prints the refused action and

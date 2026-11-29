@@ -1,0 +1,1 @@
+  ERROR: /tmp/bad.conf:1: unexpected character: ' ' (line: 'garbage line =')

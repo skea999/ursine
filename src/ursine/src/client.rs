@@ -751,6 +751,13 @@ pub async fn auditd_search(
         .map_err(|e| ApiError::internal(format!("decode audit search: {e}")))
 }
 
+/// File integrity baseline status (SPEC-aide).
+pub async fn aide_status(token: SessionToken) -> Result<ursine_api::AideStatus, ApiError> {
+    let value = call(token, ModuleId::Aide, Action::AideStatus, None).await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode aide status: {e}")))
+}
+
 /// `AppArmor` state: aa-status parse + profile files + notifications.
 pub async fn apparmor_status(token: SessionToken) -> Result<ursine_api::ApparmorView, ApiError> {
     let value = call(token, ModuleId::Apparmor, Action::ApparmorStatus, None).await?;
