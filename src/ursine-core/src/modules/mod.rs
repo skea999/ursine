@@ -13,6 +13,7 @@ pub mod bluetooth;
 pub mod booster;
 pub mod crontab;
 pub mod disks;
+pub mod fail2ban;
 pub mod firewall;
 pub mod logs;
 pub mod network;
@@ -77,6 +78,7 @@ fn required_caps(module: ModuleId) -> &'static [Capability] {
         ModuleId::Apparmor => &[Capability::Apparmor],
         ModuleId::Tracee => &[Capability::Tracee],
         ModuleId::Auditd => &[Capability::Auditd],
+        ModuleId::Fail2ban => &[Capability::Fail2ban],
         ModuleId::Services
         | ModuleId::System
         | ModuleId::Config
@@ -167,6 +169,7 @@ pub async fn handle(
         (ModuleId::Apparmor, action) => apparmor::handle(action, ctx).await,
         (ModuleId::Tracee, action) => tracee::handle(action, ctx).await,
         (ModuleId::Auditd, action) => auditd::handle(action, ctx).await,
+        (ModuleId::Fail2ban, action) => fail2ban::handle(action, ctx).await,
 
         _ => Err(ApiError::invalid(format!(
             "action {} is not valid for module {}",
@@ -304,6 +307,11 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ApparmorEasyprofList { .. } => "apparmor_easyprof_list",
         Action::TraceeStatus => "tracee_status",
         Action::TraceeEvents { .. } => "tracee_events",
+        Action::Fail2banStatus => "fail2ban_status",
+        Action::Fail2banBan { .. } => "fail2ban_ban",
+        Action::Fail2banUnban { .. } => "fail2ban_unban",
+        Action::Fail2banSettings => "fail2ban_settings",
+        Action::Fail2banSetSettings { .. } => "fail2ban_set_settings",
         Action::GetFirewall => "get_firewall",
         Action::SetDefaultFirewallZone { .. } => "set_default_firewall_zone",
         Action::AddFirewallService { .. } => "add_firewall_service",

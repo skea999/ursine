@@ -385,6 +385,22 @@ with the Linux audit framework; spec: `docs/specs/SPEC-auditd.md`.
 - Capability `Auditd` (`auditctl`, `ausearch`, `aureport` present; fix
   `apk add audit`).
 
+### fail2ban — decision 2026-11-29
+
+User decision: integrate the FeralOS complete-security stack (ADR-012/014),
+starting with brute-force bans through `fail2ban-client`; spec:
+`docs/specs/SPEC-fail2ban.md`. Screen title "Login protection".
+
+- [x] `fail2ban` module: server state and jails (`fail2ban-client ping`,
+  `status`, `status <jail>`), ban and unban (`set <jail> banip|unbanip`),
+  saved `[DEFAULT]` settings in the Ursine-owned
+  `/etc/fail2ban/jail.d/90-ursine.conf` (config test with restore on
+  failure, reload when the server runs).
+- Deferred: the FeralOS jail set (`fail2ban-config`, package-owned), jail
+  and filter editing, ban history, notifications.
+- Capability `Fail2ban` (`fail2ban-client`, fix `apk add fail2ban`); parity
+  same task: GUI + `ursinectl fail2ban_*` + docs/man.
+
 ### Optional v2 candidates
 
 Not required by the intent table but compatible:

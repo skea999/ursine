@@ -52,11 +52,13 @@ pub enum Capability {
     Tracee,
     /// `auditctl`, `ausearch` and `aureport` present (SPEC-auditd).
     Auditd,
+    /// `fail2ban-client` present (SPEC-fail2ban).
+    Fail2ban,
 }
 
 impl Capability {
     /// Every capability the daemon probes, in display order.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Btrbk,
         Self::Btrfs,
         Self::Nix,
@@ -78,6 +80,7 @@ impl Capability {
         Self::Apparmor,
         Self::Tracee,
         Self::Auditd,
+        Self::Fail2ban,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -103,6 +106,7 @@ impl Capability {
             Self::Apparmor => "apparmor",
             Self::Tracee => "tracee",
             Self::Auditd => "auditd",
+            Self::Fail2ban => "fail2ban",
         }
     }
 }
@@ -150,7 +154,7 @@ mod tests {
 
     #[test]
     fn all_capabilities_are_listed_once() {
-        assert_eq!(Capability::ALL.len(), 21);
+        assert_eq!(Capability::ALL.len(), 22);
         assert!(Capability::ALL.contains(&Capability::Apk));
         assert!(Capability::ALL.contains(&Capability::Flatpak));
         assert!(Capability::ALL.contains(&Capability::Theming));

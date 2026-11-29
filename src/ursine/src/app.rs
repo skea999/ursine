@@ -17,6 +17,7 @@ use crate::booster::BoosterState;
 use crate::client::{self, AuthSession, ConfigSnapshot, SearchPage};
 use crate::crontab::CrontabState;
 use crate::disks::DisksState;
+use crate::fail2ban::{Fail2banField, Fail2banOp, Fail2banState};
 use crate::firewall::FirewallState;
 use crate::home::HomeState;
 use crate::login::LoginState;
@@ -132,6 +133,7 @@ enum Screen {
     Apparmor,
     Tracee,
     Auditd,
+    Fail2ban,
 }
 
 pub struct App {
@@ -159,6 +161,7 @@ pub struct App {
     apparmor: ApparmorState,
     tracee: TraceeState,
     auditd: AuditdState,
+    fail2ban: Fail2banState,
     screen: Screen,
     /// Sidebar collapsed to icons only (modern software-center rail).
     nav_collapsed: bool,
@@ -699,6 +702,21 @@ pub enum Message {
     AuditSearchRun,
     /// `auditd_search` finished.
     AuditSearchLoaded(u64, Result<ursine_api::AuditdSearch, ApiError>),
+    /// Open the Login protection screen (fail2ban).
+    OpenFail2ban,
+    /// Status and saved settings loaded (or the error).
+    Fail2banLoaded(
+        u64,
+        Result<(ursine_api::Fail2banStatus, ursine_api::Fail2banSettings), ApiError>,
+    ),
+    /// A form input changed.
+    Fail2banInput(Fail2banField, String),
+    /// A change was requested (shows its confirmation).
+    Fail2banRequest(Fail2banOp),
+    Fail2banConfirmed,
+    Fail2banCancelled,
+    /// A confirmed change finished: its success text, or the error.
+    Fail2banOpDone(u64, Result<String, ApiError>),
     SignOut,
 }
 
@@ -746,6 +764,7 @@ impl cosmic::Application for App {
             apparmor: ApparmorState::default(),
             tracee: TraceeState::default(),
             auditd: AuditdState::default(),
+            fail2ban: Fail2banState::default(),
             screen: Screen::Home,
             nav_collapsed: false,
             window_width: 1200.0,
@@ -988,6 +1007,20 @@ impl cosmic::Application for App {
             Message::BoosterRegenCancelled => self.booster.regen_confirm = false,
             Message::BoosterRegenFinished(epoch, result) => {
                 return self.finish_booster_regen(epoch, result)
+            }
+            Message::OpenFail2ban => {
+                self.screen = Screen::Fail2ban;
+                return self.load_fail2ban();
+            }
+            Message::Fail2banLoaded(epoch, result) => {
+                return self.finish_fail2ban_loaded(epoch, result)
+            }
+            Message::Fail2banInput(field, value) => self.fail2ban.input(field, value),
+            Message::Fail2banRequest(op) => self.fail2ban.pending = Some(op),
+            Message::Fail2banConfirmed => return self.run_fail2ban_op(),
+            Message::Fail2banCancelled => self.fail2ban.pending = None,
+            Message::Fail2banOpDone(epoch, result) => {
+                return self.finish_fail2ban_op(epoch, result)
             }
             Message::OpenApparmor => {
                 self.screen = Screen::Apparmor;
@@ -2292,6 +2325,7 @@ impl cosmic::Application for App {
                     Screen::Booster => self.booster.view(),
                     Screen::Apparmor => self.apparmor.view(),
                     Screen::Auditd => self.auditd.view(),
+                    Screen::Fail2ban => self.fail2ban.view(),
                 };
                 // Responsive chrome: tighter padding on small windows and a
                 // readable max width on large ones.
@@ -2364,6 +2398,7 @@ impl App {
             .pending_confirm()
             .or_else(|| self.booster.pending_confirm())
             .or_else(|| self.crontab.pending_confirm())
+            .or_else(|| self.fail2ban.pending_confirm())
             .or_else(|| self.disks.pending_confirm())
             .or_else(|| self.firewall.pending_confirm())
             .or_else(|| self.network.pending_confirm())
@@ -4087,7 +4122,7 @@ impl App {
         use cosmic::iced::Length;
         use cosmic::widget::{button, column, container, icon, row, scrollable, text, tooltip};
 
-        let entries: [(Screen, &str, &str); 20] = [
+        let entries: [(Screen, &str, &str); 21] = [
             (Screen::Home, "Overview", "go-home-symbolic"),
             (
                 Screen::Packages,
@@ -4122,6 +4157,11 @@ impl App {
                 Screen::Auditd,
                 "System audit",
                 "dialog-information-symbolic",
+            ),
+            (
+                Screen::Fail2ban,
+                "Login protection",
+                "security-high-symbolic",
             ),
             (Screen::Settings, "Settings", "emblem-system-symbolic"),
         ];
@@ -4252,7 +4292,115 @@ impl App {
             Screen::Apparmor => Message::OpenApparmor,
             Screen::Tracee => Message::OpenTracee,
             Screen::Auditd => Message::OpenAuditd,
+            Screen::Fail2ban => Message::OpenFail2ban,
         }
+    }
+
+    /// Load the Login protection view: server state and the saved settings.
+    fn load_fail2ban(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.fail2ban.busy || self.fail2ban.action_busy {
+            return Task::none();
+        }
+        self.fail2ban.busy = true;
+        self.fail2ban.error = None;
+        self.fail2ban.message = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(async move { Message::Fail2banLoaded(epoch, fail2ban_snapshot(token).await) })
+            .map(cosmic::Action::App)
+    }
+
+    fn finish_fail2ban_loaded(
+        &mut self,
+        epoch: u64,
+        result: Result<(ursine_api::Fail2banStatus, ursine_api::Fail2banSettings), ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch || self.fail2ban.action_busy {
+            return Task::none();
+        }
+        self.fail2ban.busy = false;
+        match result {
+            Ok((status, settings)) => self.fail2ban.apply_loaded(status, &settings),
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.fail2ban.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
+    /// Run the confirmed change; the pending one is taken only when it can run.
+    fn run_fail2ban_op(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.fail2ban.action_busy || self.fail2ban.busy {
+            return Task::none();
+        }
+        let Some(op) = self.fail2ban.pending.take() else {
+            return Task::none();
+        };
+        self.fail2ban.action_busy = true;
+        self.fail2ban.error = None;
+        self.fail2ban.message = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(async move {
+            let result = match op {
+                Fail2banOp::Ban { jail, ip } => client::fail2ban_ban(token, jail, ip)
+                    .await
+                    .map(|change| format!("Banned {} in jail {}.", change.ip, change.jail)),
+                Fail2banOp::Unban { jail, ip } => client::fail2ban_unban(token, jail, ip)
+                    .await
+                    .map(|change| {
+                        format!("Lifted the ban on {} in jail {}.", change.ip, change.jail)
+                    }),
+                Fail2banOp::Save(patch) => client::fail2ban_set_settings(token, patch)
+                    .await
+                    .map(|written| {
+                        if written.reloaded {
+                            "Settings saved and reloaded.".to_string()
+                        } else {
+                            "Settings saved. The server is stopped, so the values apply at its next start."
+                                .to_string()
+                        }
+                    }),
+            };
+            Message::Fail2banOpDone(epoch, result)
+        })
+        .map(cosmic::Action::App)
+    }
+
+    fn finish_fail2ban_op(
+        &mut self,
+        epoch: u64,
+        result: Result<String, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        self.fail2ban.action_busy = false;
+        match result {
+            Ok(text) => {
+                // Reload what the server and the file now say; the reload
+                // clears the message, so the result text is set after it.
+                let reload = self.load_fail2ban();
+                self.fail2ban.message = Some(text);
+                return reload;
+            }
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.fail2ban.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
     }
 
     fn cap_available(&self, capability: Capability) -> bool {
@@ -4302,6 +4450,7 @@ impl App {
             Screen::Apparmor => self.module_off(ModuleId::Apparmor),
             Screen::Tracee => self.module_off(ModuleId::Tracee),
             Screen::Auditd => self.module_off(ModuleId::Auditd),
+            Screen::Fail2ban => self.module_off(ModuleId::Fail2ban),
         }
     }
 
@@ -4313,6 +4462,7 @@ impl App {
             Screen::Apparmor => self.cap_available(Capability::Apparmor),
             Screen::Tracee => self.cap_available(Capability::Tracee),
             Screen::Auditd => self.cap_available(Capability::Auditd),
+            Screen::Fail2ban => self.cap_available(Capability::Fail2ban),
             Screen::Packages => {
                 self.cap_available(Capability::Nix)
                     || self.cap_available(Capability::Apk)
@@ -7406,6 +7556,7 @@ impl App {
         self.booster = BoosterState::default();
         self.apparmor = ApparmorState::default();
         self.tracee = TraceeState::default();
+        self.fail2ban = Fail2banState::default();
         self.screen = Screen::Home;
         self.login.password.clear();
         self.login.error = None;
@@ -7595,6 +7746,15 @@ fn niri_validate_detail(value: &serde_json::Value) -> String {
         .or_else(|| value.get("stdout").and_then(serde_json::Value::as_str))
         .unwrap_or("niri rejected the configuration");
     raw.trim().to_string()
+}
+
+/// Server state and saved settings in one call, for the Login protection view.
+async fn fail2ban_snapshot(
+    token: SessionToken,
+) -> Result<(ursine_api::Fail2banStatus, ursine_api::Fail2banSettings), ApiError> {
+    let status = client::fail2ban_status(token.clone()).await?;
+    let settings = client::fail2ban_settings(token).await?;
+    Ok((status, settings))
 }
 
 fn friendly(error: &ApiError) -> String {

@@ -444,6 +444,15 @@ Requires the `tracee` package (`apk add tracee`).
   is the merged hook/process log; requires `booster`
   (`apk add booster`).
 
+### fail2ban
+
+`fail2ban_status`, `fail2ban_ban jail=… ip=…`, `fail2ban_unban jail=… ip=…`,
+`fail2ban_settings`, `fail2ban_set_settings [bantime=…] [findtime=…]
+[maxretry=…] [ignoreip=[…]]` (SPEC-fail2ban). Bans and unbans need the
+server running and a jail listed by `fail2ban_status`. Settings are saved to
+`/etc/fail2ban/jail.d/90-ursine.conf` after a configuration test; a rejected
+file is restored and the test output is returned. None needs `--yes`.
+
 ### apparmor
 
 `apparmor_status`, `apparmor_set_mode path=… mode=enforce|complain|disable|enable`,

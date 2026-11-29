@@ -896,6 +896,7 @@ dispatch_per_module!(dispatch_booster => ModuleId::Booster);
 dispatch_per_module!(dispatch_apparmor => ModuleId::Apparmor);
 dispatch_per_module!(dispatch_tracee => ModuleId::Tracee);
 dispatch_per_module!(dispatch_auditd => ModuleId::Auditd);
+dispatch_per_module!(dispatch_fail2ban => ModuleId::Fail2ban);
 
 // ---- depth: cross-module legality, audit sweep, shapes, boundaries ----
 
@@ -924,6 +925,7 @@ const ALL_MODULES: &[ModuleId] = &[
     ModuleId::Apparmor,
     ModuleId::Tracee,
     ModuleId::Auditd,
+    ModuleId::Fail2ban,
 ];
 
 /// Every sample action, called in a DIFFERENT module, must fail: either

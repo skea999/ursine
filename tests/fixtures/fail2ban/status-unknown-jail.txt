@@ -1,0 +1,2 @@
+2026-11-29 17:51:43,810 fail2ban                [33]: ERROR   NOK: ('nosuchjail',)
+Sorry but the jail 'nosuchjail' does not exist

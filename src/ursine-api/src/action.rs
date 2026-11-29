@@ -927,6 +927,33 @@ pub enum Action {
         #[serde(default)]
         since: Option<String>,
     },
+    // -- fail2ban (SPEC-fail2ban) --
+    /// Server state and every jail with its counters and banned addresses.
+    Fail2banStatus,
+    /// Ban one address in one jail (`fail2ban-client set <jail> banip`).
+    Fail2banBan {
+        jail: String,
+        ip: String,
+    },
+    /// Lift one ban (`fail2ban-client set <jail> unbanip`).
+    Fail2banUnban {
+        jail: String,
+        ip: String,
+    },
+    /// The `[DEFAULT]` values Ursine owns in `90-ursine.conf`.
+    Fail2banSettings,
+    /// Save the Ursine-owned `[DEFAULT]` values, config-tested and reloaded.
+    /// A value left out keeps its saved setting; `ignoreip: []` clears the list.
+    Fail2banSetSettings {
+        #[serde(default)]
+        bantime: Option<String>,
+        #[serde(default)]
+        findtime: Option<String>,
+        #[serde(default)]
+        maxretry: Option<u32>,
+        #[serde(default)]
+        ignoreip: Option<Vec<String>>,
+    },
 }
 
 /// Wire default for `ThemeApply.show_minimize` (trio on).

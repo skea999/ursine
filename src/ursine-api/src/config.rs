@@ -125,6 +125,9 @@ pub struct ModulesConfig {
     /// Linux audit framework views (SPEC-auditd).
     #[serde(default)]
     pub auditd: TriState,
+    /// Brute-force bans through fail2ban (SPEC-fail2ban).
+    #[serde(default)]
+    pub fail2ban: TriState,
 }
 
 impl Default for ModulesConfig {
@@ -149,6 +152,7 @@ impl Default for ModulesConfig {
             apparmor: TriState::Auto,
             tracee: TriState::Auto,
             auditd: TriState::Auto,
+            fail2ban: TriState::Auto,
         }
     }
 }

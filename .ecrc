@@ -9,6 +9,7 @@
     "install.sh",
     "scripts/",
     "src/tools/",
+    "tests/fixtures/fail2ban/",
     "packaging/",
     ".git/"
   ]

@@ -125,6 +125,8 @@ MODULES (wire name; short alias in parentheses):
                       apparmor_easyprof_list
   tracee              tracee_status, tracee_events
   auditd              auditd_status, auditd_search, auditd_report
+  fail2ban            fail2ban_status, fail2ban_ban, fail2ban_unban,
+                      fail2ban_settings, fail2ban_set_settings
 
 EXAMPLES:
   ursinectl system status

@@ -16,6 +16,7 @@ pub mod crontab;
 pub mod disk;
 pub mod envelope;
 pub mod error;
+pub mod fail2ban;
 pub mod firewall;
 pub mod job;
 pub mod logs;
@@ -49,6 +50,9 @@ pub use crontab::{max_crontab_bytes, CrontabView};
 pub use disk::{Disk, DiskView, DISK_FSTYPES};
 pub use envelope::{Request, RequestBody, Response, ResponseBody, PROTOCOL_VERSION};
 pub use error::{ApiError, ErrorCode};
+pub use fail2ban::{
+    Fail2banBanChange, Fail2banJail, Fail2banSettings, Fail2banStatus, Fail2banWritten,
+};
 pub use firewall::{FirewallStatus, FirewallZone};
 pub use job::{JobFailure, JobOutput, JobStarted, JobStatus};
 pub use logs::{

@@ -1412,6 +1412,47 @@ const AUDITD_REPORT: ActionSpec = row(
     Gate::Never,
     &[param("since", false)],
 );
+// -- fail2ban (SPEC-fail2ban) --
+const FAIL2BAN_STATUS: ActionSpec = row(
+    "fail2ban_status",
+    ModuleId::Fail2ban,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+const FAIL2BAN_BAN: ActionSpec = row(
+    "fail2ban_ban",
+    ModuleId::Fail2ban,
+    Effect::Mutating,
+    Gate::Never,
+    &[param("jail", true), param("ip", true)],
+);
+const FAIL2BAN_UNBAN: ActionSpec = row(
+    "fail2ban_unban",
+    ModuleId::Fail2ban,
+    Effect::Mutating,
+    Gate::Never,
+    &[param("jail", true), param("ip", true)],
+);
+const FAIL2BAN_SETTINGS: ActionSpec = row(
+    "fail2ban_settings",
+    ModuleId::Fail2ban,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+const FAIL2BAN_SET_SETTINGS: ActionSpec = row(
+    "fail2ban_set_settings",
+    ModuleId::Fail2ban,
+    Effect::Mutating,
+    Gate::Never,
+    &[
+        param("bantime", false),
+        param("findtime", false),
+        param("maxretry", false),
+        param("ignoreip", false),
+    ],
+);
 
 /// The catalogue, one row per `Action` variant, in declaration order.
 pub static ACTIONS: &[ActionSpec] = &[
@@ -1597,6 +1638,12 @@ pub static ACTIONS: &[ActionSpec] = &[
     AUDITD_STATUS,
     AUDITD_SEARCH,
     AUDITD_REPORT,
+    // -- fail2ban --
+    FAIL2BAN_STATUS,
+    FAIL2BAN_BAN,
+    FAIL2BAN_UNBAN,
+    FAIL2BAN_SETTINGS,
+    FAIL2BAN_SET_SETTINGS,
 ];
 
 impl Action {
@@ -1761,6 +1808,11 @@ impl Action {
             Self::AuditdStatus => &AUDITD_STATUS,
             Self::AuditdSearch { .. } => &AUDITD_SEARCH,
             Self::AuditdReport { .. } => &AUDITD_REPORT,
+            Self::Fail2banStatus => &FAIL2BAN_STATUS,
+            Self::Fail2banBan { .. } => &FAIL2BAN_BAN,
+            Self::Fail2banUnban { .. } => &FAIL2BAN_UNBAN,
+            Self::Fail2banSettings => &FAIL2BAN_SETTINGS,
+            Self::Fail2banSetSettings { .. } => &FAIL2BAN_SET_SETTINGS,
         }
     }
 

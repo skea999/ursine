@@ -305,6 +305,14 @@ and
 .B audit
 package.
 .TP
+.B fail2ban
+fail2ban_status, fail2ban_ban, fail2ban_unban, fail2ban_settings,
+fail2ban_set_settings. Login protection through
+.BR fail2ban-client :
+server state and jails, bans and unbans by address, and the Ursine-owned
+.I 90-ursine.conf
+values, which are config-tested before the server reloads.
+.TP
 .B booster
 booster_config_get, booster_config_set, booster_regenerate. Edits
 .I /etc/booster.yaml

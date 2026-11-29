@@ -2800,3 +2800,80 @@ pub async fn set_network_ipv4(
     serde_json::from_value(value)
         .map_err(|e| ApiError::internal(format!("cannot read network: {e}")))
 }
+
+/// fail2ban: server state and every jail with its banned addresses.
+pub async fn fail2ban_status(token: SessionToken) -> Result<ursine_api::Fail2banStatus, ApiError> {
+    let value = call(token, ModuleId::Fail2ban, Action::Fail2banStatus, None).await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode fail2ban status: {e}")))
+}
+
+/// fail2ban: the Ursine-owned `[DEFAULT]` settings as saved.
+pub async fn fail2ban_settings(
+    token: SessionToken,
+) -> Result<ursine_api::Fail2banSettings, ApiError> {
+    let value = call(token, ModuleId::Fail2ban, Action::Fail2banSettings, None).await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode fail2ban settings: {e}")))
+}
+
+/// fail2ban: ban one address in one jail.
+pub async fn fail2ban_ban(
+    token: SessionToken,
+    jail: String,
+    ip: String,
+) -> Result<ursine_api::Fail2banBanChange, ApiError> {
+    let value = call(
+        token,
+        ModuleId::Fail2ban,
+        Action::Fail2banBan { jail, ip },
+        None,
+    )
+    .await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode fail2ban ban: {e}")))
+}
+
+/// fail2ban: lift one ban.
+pub async fn fail2ban_unban(
+    token: SessionToken,
+    jail: String,
+    ip: String,
+) -> Result<ursine_api::Fail2banBanChange, ApiError> {
+    let value = call(
+        token,
+        ModuleId::Fail2ban,
+        Action::Fail2banUnban { jail, ip },
+        None,
+    )
+    .await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode fail2ban unban: {e}")))
+}
+
+/// fail2ban: save the Ursine-owned settings (config-tested, then reloaded).
+pub async fn fail2ban_set_settings(
+    token: SessionToken,
+    patch: crate::fail2ban::SettingsPatch,
+) -> Result<ursine_api::Fail2banWritten, ApiError> {
+    let crate::fail2ban::SettingsPatch {
+        bantime,
+        findtime,
+        maxretry,
+        ignoreip,
+    } = patch;
+    let value = call(
+        token,
+        ModuleId::Fail2ban,
+        Action::Fail2banSetSettings {
+            bantime,
+            findtime,
+            maxretry,
+            ignoreip,
+        },
+        None,
+    )
+    .await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode fail2ban write: {e}")))
+}
