@@ -102,6 +102,10 @@ const MODULE_SWITCHES: &[ModuleSwitch] = &[
         module: ModuleId::Aide,
         title: "File integrity",
     },
+    ModuleSwitch {
+        module: ModuleId::Lynis,
+        title: "Security report",
+    },
 ];
 
 impl SettingsState {
@@ -240,6 +244,7 @@ fn module_switch(config: &ConfigSnapshot, module: ModuleId) -> TriState {
         ModuleId::Auditd => config.modules.auditd,
         ModuleId::Fail2ban => config.modules.fail2ban,
         ModuleId::Aide => config.modules.aide,
+        ModuleId::Lynis => config.modules.lynis,
         // Log viewer: read-only, always auto (no switch).
         ModuleId::Logs | ModuleId::System | ModuleId::Config | ModuleId::Capabilities => {
             TriState::Auto

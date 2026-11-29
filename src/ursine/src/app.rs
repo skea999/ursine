@@ -23,6 +23,7 @@ use crate::firewall::FirewallState;
 use crate::home::HomeState;
 use crate::login::LoginState;
 use crate::logs::{LogPhase, LogsState, LOGS_SCROLL_ID};
+use crate::lynis::LynisState;
 use crate::network::NetworkState;
 use crate::niri::NiriState;
 use crate::packages::{PackageKind, PackagesState, PatternOp};
@@ -56,6 +57,7 @@ pub enum JobOrigin {
     Packages,
     Store,
     Aide,
+    Lynis,
 }
 
 /// A background package job being polled: exact terminal bytes plus its
@@ -137,6 +139,7 @@ enum Screen {
     Auditd,
     Fail2ban,
     Aide,
+    Lynis,
 }
 
 pub struct App {
@@ -166,6 +169,7 @@ pub struct App {
     auditd: AuditdState,
     fail2ban: Fail2banState,
     aide: AideState,
+    lynis: LynisState,
     screen: Screen,
     /// Sidebar collapsed to icons only (modern software-center rail).
     nav_collapsed: bool,
@@ -689,6 +693,14 @@ pub enum Message {
     ApparmorQueryFinished(u64, Result<ApparmorOutput, ApiError>),
     /// Decode input changed.
     ApparmorDecodeChanged(String),
+    /// Open the security report screen.
+    OpenLynis,
+    /// `lynis_report` finished.
+    LynisLoaded(u64, Result<ursine_api::LynisReport, ApiError>),
+    /// "Run audit now" pressed.
+    LynisAuditRequested,
+    /// `lynis_audit` answered its job id (or the refusal).
+    LynisAuditStarted(u64, Result<String, ApiError>),
     /// Easyprof input changed (field key, new value).
     ApparmorEasyprofChanged(&'static str, String),
 
@@ -780,6 +792,7 @@ impl cosmic::Application for App {
             auditd: AuditdState::default(),
             fail2ban: Fail2banState::default(),
             aide: AideState::default(),
+            lynis: LynisState::default(),
             screen: Screen::Home,
             nav_collapsed: false,
             window_width: 1200.0,
@@ -1083,6 +1096,15 @@ impl cosmic::Application for App {
                 return self.finish_apparmor_query(epoch, result)
             }
             Message::ApparmorDecodeChanged(value) => self.apparmor.decode_input = value,
+            Message::OpenLynis => {
+                self.screen = Screen::Lynis;
+                return self.load_lynis();
+            }
+            Message::LynisLoaded(epoch, result) => return self.finish_lynis_loaded(epoch, result),
+            Message::LynisAuditRequested => return self.start_lynis_audit(),
+            Message::LynisAuditStarted(epoch, result) => {
+                return self.finish_lynis_audit_started(epoch, result)
+            }
             Message::ApparmorEasyprofChanged(field, value) => match field {
                 "binary" => self.apparmor.easyprof_binary = value,
                 "template" => self.apparmor.easyprof_template = value,
@@ -2359,6 +2381,7 @@ impl cosmic::Application for App {
                     Screen::Auditd => self.auditd.view(),
                     Screen::Fail2ban => self.fail2ban.view(),
                     Screen::Aide => self.aide.view(),
+                    Screen::Lynis => self.lynis.view(),
                 };
                 // Responsive chrome: tighter padding on small windows and a
                 // readable max width on large ones.
@@ -4034,6 +4057,10 @@ impl App {
                 self.store.action_started = None;
                 self.store.action_message = Some(message);
             }
+            JobOrigin::Lynis => {
+                self.lynis.action_busy = false;
+                self.lynis.message = Some(message);
+            }
         }
     }
 
@@ -4107,6 +4134,7 @@ impl App {
                 }
                 JobOrigin::Aide => self.load_aide(),
                 JobOrigin::Store => self.load_store(),
+                JobOrigin::Lynis => self.load_lynis(),
             }
         } else {
             Task::none()
@@ -4161,7 +4189,7 @@ impl App {
         use cosmic::iced::Length;
         use cosmic::widget::{button, column, container, icon, row, scrollable, text, tooltip};
 
-        let entries: [(Screen, &str, &str); 22] = [
+        let entries: [(Screen, &str, &str); 23] = [
             (Screen::Home, "Overview", "go-home-symbolic"),
             (
                 Screen::Packages,
@@ -4207,6 +4235,7 @@ impl App {
                 "File integrity",
                 "document-properties-symbolic",
             ),
+            (Screen::Lynis, "Security report", "security-low-symbolic"),
             (Screen::Settings, "Settings", "emblem-system-symbolic"),
         ];
 
@@ -4338,6 +4367,7 @@ impl App {
             Screen::Auditd => Message::OpenAuditd,
             Screen::Fail2ban => Message::OpenFail2ban,
             Screen::Aide => Message::OpenAide,
+            Screen::Lynis => Message::OpenLynis,
         }
     }
 
@@ -4497,6 +4527,7 @@ impl App {
             Screen::Auditd => self.module_off(ModuleId::Auditd),
             Screen::Fail2ban => self.module_off(ModuleId::Fail2ban),
             Screen::Aide => self.module_off(ModuleId::Aide),
+            Screen::Lynis => self.module_off(ModuleId::Lynis),
         }
     }
 
@@ -4510,6 +4541,7 @@ impl App {
             Screen::Auditd => self.cap_available(Capability::Auditd),
             Screen::Fail2ban => self.cap_available(Capability::Fail2ban),
             Screen::Aide => self.cap_available(Capability::Aide),
+            Screen::Lynis => self.cap_available(Capability::Lynis),
             Screen::Packages => {
                 self.cap_available(Capability::Nix)
                     || self.cap_available(Capability::Apk)
@@ -6245,6 +6277,83 @@ impl App {
         Task::none()
     }
 
+    /// Read the lynis report (no job: a plain read of the report file).
+    fn load_lynis(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.lynis.busy || self.lynis.action_busy {
+            return Task::none();
+        }
+        self.lynis.busy = true;
+        self.lynis.error = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(async move { Message::LynisLoaded(epoch, client::lynis_report(token).await) })
+            .map(cosmic::Action::App)
+    }
+
+    fn finish_lynis_loaded(
+        &mut self,
+        epoch: u64,
+        result: Result<ursine_api::LynisReport, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        self.lynis.busy = false;
+        match result {
+            Ok(report) => self.lynis.report = Some(report),
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.lynis.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
+    /// "Run audit now": asks the daemon for the audit job; its output then
+    /// shows in the shared job dialog, and the report reloads at the end.
+    fn start_lynis_audit(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.lynis.busy || self.lynis.action_busy {
+            return Task::none();
+        }
+        self.lynis.action_busy = true;
+        self.lynis.error = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(
+            async move { Message::LynisAuditStarted(epoch, client::lynis_audit(token).await) },
+        )
+        .map(cosmic::Action::App)
+    }
+
+    fn finish_lynis_audit_started(
+        &mut self,
+        epoch: u64,
+        result: Result<String, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        match result {
+            Ok(job_id) => self.track_job(JobOrigin::Lynis, job_id, "Security audit".into(), true),
+            Err(error) => {
+                self.lynis.action_busy = false;
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.lynis.error = Some(friendly(&error));
+                Task::none()
+            }
+        }
+    }
+
     /// Load the `AppArmor` view (status + files + notifications state).
     fn load_aide(&mut self) -> Task<cosmic::Action<Message>> {
         let Some(session) = &self.session else {
@@ -7700,6 +7809,7 @@ impl App {
         self.apparmor = ApparmorState::default();
         self.tracee = TraceeState::default();
         self.fail2ban = Fail2banState::default();
+        self.lynis = LynisState::default();
         self.screen = Screen::Home;
         self.login.password.clear();
         self.login.error = None;

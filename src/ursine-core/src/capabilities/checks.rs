@@ -140,6 +140,10 @@ pub fn check_capability(sys: &dyn Sysinfo, cap: Capability) -> bool {
         Capability::Aide => ["/usr/bin", "/usr/sbin", "/bin", "/sbin"]
             .iter()
             .any(|dir| sys.path_exists(&Path::new(dir).join("aide"))),
+        // Same fixed candidate list the module runs from (no PATH-only hit).
+        Capability::Lynis => crate::modules::lynis::LYNIS_CANDIDATES
+            .iter()
+            .any(|path| sys.path_exists(Path::new(path))),
         // Uniform theming: ANY normal login user (uid 1000..60000, aligned
         // with the module's identity check) has a supported shell config.
         // `theming.detect` refines per target user at call time.
@@ -220,5 +224,6 @@ pub fn hints(cap: Capability) -> (&'static str, &'static str) {
         Capability::Auditd => ("audit tools are not installed", "apk add audit"),
         Capability::Fail2ban => ("fail2ban is not installed", "apk add fail2ban"),
         Capability::Aide => ("aide is not installed", "apk add aide"),
+        Capability::Lynis => ("lynis is not installed", "apk add lynis"),
     }
 }

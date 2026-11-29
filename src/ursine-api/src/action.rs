@@ -963,6 +963,11 @@ pub enum Action {
     AideUpdate,
     /// Create the first baseline (job; refused when one exists).
     AideInit,
+    // -- lynis (SPEC-lynis) --
+    /// Parsed `/var/log/lynis-report.dat` (a missing file is `exists: false`).
+    LynisReport,
+    /// Run `lynis audit system --quick` as a job (rewrites the report only).
+    LynisAudit,
 }
 
 /// Wire default for `ThemeApply.show_minimize` (trio on).

@@ -17,6 +17,7 @@ pub mod disks;
 pub mod fail2ban;
 pub mod firewall;
 pub mod logs;
+pub mod lynis;
 pub mod network;
 pub mod niri;
 pub mod packages_apk;
@@ -81,6 +82,7 @@ fn required_caps(module: ModuleId) -> &'static [Capability] {
         ModuleId::Auditd => &[Capability::Auditd],
         ModuleId::Fail2ban => &[Capability::Fail2ban],
         ModuleId::Aide => &[Capability::Aide],
+        ModuleId::Lynis => &[Capability::Lynis],
         ModuleId::Services
         | ModuleId::System
         | ModuleId::Config
@@ -174,6 +176,7 @@ pub async fn handle(
         (ModuleId::Fail2ban, action) => fail2ban::handle(action, ctx).await,
 
         (ModuleId::Aide, action) => aide::handle(action, ctx).await,
+        (ModuleId::Lynis, action) => lynis::handle(action, ctx),
 
         _ => Err(ApiError::invalid(format!(
             "action {} is not valid for module {}",
@@ -320,6 +323,8 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::AideCheck => "aide_check",
         Action::AideUpdate => "aide_update",
         Action::AideInit => "aide_init",
+        Action::LynisReport => "lynis_report",
+        Action::LynisAudit => "lynis_audit",
         Action::GetFirewall => "get_firewall",
         Action::SetDefaultFirewallZone { .. } => "set_default_firewall_zone",
         Action::AddFirewallService { .. } => "add_firewall_service",

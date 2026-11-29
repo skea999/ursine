@@ -21,6 +21,7 @@ pub mod fail2ban;
 pub mod firewall;
 pub mod job;
 pub mod logs;
+pub mod lynis;
 pub mod module;
 pub mod network;
 pub mod niri;
@@ -61,6 +62,7 @@ pub use logs::{
     default_log_lines, default_log_search_limit, max_log_lines, LogChunk, LogCursor, LogFile,
     LogHit, LogSearchResult,
 };
+pub use lynis::{LynisFinding, LynisReport};
 pub use module::ModuleId;
 pub use network::{NetworkDevice, NetworkIpv4Settings, NetworkProfile, NetworkView, WifiNetwork};
 pub use niri::{

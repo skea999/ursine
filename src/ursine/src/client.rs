@@ -2884,3 +2884,21 @@ pub async fn fail2ban_set_settings(
     serde_json::from_value(value)
         .map_err(|e| ApiError::internal(format!("decode fail2ban write: {e}")))
 }
+
+/// Parsed lynis report (`exists: false` before the first audit).
+pub async fn lynis_report(token: SessionToken) -> Result<ursine_api::LynisReport, ApiError> {
+    let value = call(token, ModuleId::Lynis, Action::LynisReport, None).await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode lynis report: {e}")))
+}
+
+/// Start `lynis audit system --quick` as a job; answers the job id, which the
+/// caller follows in the job dialog.
+pub async fn lynis_audit(token: SessionToken) -> Result<String, ApiError> {
+    let value = call(token, ModuleId::Lynis, Action::LynisAudit, None).await?;
+    value
+        .get("job_id")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| ApiError::internal("lynis audit reply has no job id"))
+}

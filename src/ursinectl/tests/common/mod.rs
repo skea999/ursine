@@ -1309,6 +1309,22 @@ pub const SAMPLES: &[Sample] = &[
         destructive: false,
         dispatch: Dispatch::Gate,
     },
+    // -- lynis (SPEC-lynis): capability-gated, the CI image has no lynis, so both
+    // actions stop at the Unavailable gate and no audit starts from a test. --
+    Sample {
+        module: ursine_api::ModuleId::Lynis,
+        action: "lynis_report",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Lynis,
+        action: "lynis_audit",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
 ];
 
 /// Fixture log created by the dispatch tests before `log_read`/`log_search`.
@@ -1418,6 +1434,8 @@ pub const ALL_ACTIONS: &[&str] = &[
     "log_list",
     "log_read",
     "log_search",
+    "lynis_audit",
+    "lynis_report",
     "mount_disk",
     "partition_create",
     "partition_delete",

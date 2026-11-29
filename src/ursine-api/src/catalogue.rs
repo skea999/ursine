@@ -1485,6 +1485,22 @@ const AIDE_INIT: ActionSpec = row(
     Gate::Never,
     &[],
 );
+// -- Lynis --
+const LYNIS_REPORT: ActionSpec = row(
+    "lynis_report",
+    ModuleId::Lynis,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+// a job: rewrites the report and its log only
+const LYNIS_AUDIT: ActionSpec = row(
+    "lynis_audit",
+    ModuleId::Lynis,
+    Effect::Mutating,
+    Gate::Never,
+    &[],
+);
 
 /// The catalogue, one row per `Action` variant, in declaration order.
 pub static ACTIONS: &[ActionSpec] = &[
@@ -1681,6 +1697,8 @@ pub static ACTIONS: &[ActionSpec] = &[
     AIDE_CHECK,
     AIDE_UPDATE,
     AIDE_INIT,
+    LYNIS_REPORT,
+    LYNIS_AUDIT,
 ];
 
 impl Action {
@@ -1854,6 +1872,8 @@ impl Action {
             Self::AideCheck => &AIDE_CHECK,
             Self::AideUpdate => &AIDE_UPDATE,
             Self::AideInit => &AIDE_INIT,
+            Self::LynisReport => &LYNIS_REPORT,
+            Self::LynisAudit => &LYNIS_AUDIT,
         }
     }
 

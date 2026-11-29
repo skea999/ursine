@@ -110,6 +110,7 @@ pub fn module_switch(modules: &ModulesConfig, cap: Capability) -> TriState {
         Capability::Auditd => modules.auditd,
         Capability::Fail2ban => modules.fail2ban,
         Capability::Aide => modules.aide,
+        Capability::Lynis => modules.lynis,
     }
 }
 
