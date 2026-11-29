@@ -32,6 +32,7 @@ enum Panel {
     Apparmor,
     Tracee,
     Auditd,
+    Fail2ban,
     Theming,
     Logs,
     Crontab,
@@ -176,6 +177,13 @@ const MODULES: &[ModuleEntry] = &[
         any: false,
         panel: Some(Panel::Auditd),
     },
+    ModuleEntry {
+        title: "Login protection",
+        module: Some(ModuleId::Fail2ban),
+        requires: &[Capability::Fail2ban],
+        any: false,
+        panel: Some(Panel::Fail2ban),
+    },
 ];
 
 impl HomeState {
@@ -262,7 +270,8 @@ impl HomeState {
                 | Panel::Booster
                 | Panel::Tracee
                 | Panel::Apparmor
-                | Panel::Auditd,
+                | Panel::Auditd
+                | Panel::Fail2ban,
             ) => {
                 let available = !Self::is_manually_off(entry, modules)
                     && if entry.any {
@@ -295,6 +304,7 @@ impl HomeState {
                     Some(Panel::Apparmor) => Message::OpenApparmor,
                     Some(Panel::Tracee) => Message::OpenTracee,
                     Some(Panel::Auditd) => Message::OpenAuditd,
+                    Some(Panel::Fail2ban) => Message::OpenFail2ban,
                     None => unreachable!(),
                 };
                 let open = button::text("Open").on_press_maybe(available.then_some(open_message));
@@ -340,6 +350,7 @@ pub(crate) fn module_mode(modules: &ModulesConfig, module: ModuleId) -> TriState
         ModuleId::Apparmor => modules.apparmor,
         ModuleId::Tracee => modules.tracee,
         ModuleId::Auditd => modules.auditd,
+        ModuleId::Fail2ban => modules.fail2ban,
         // Log viewer: read-only, always auto (no switch).
         ModuleId::Logs | ModuleId::System | ModuleId::Config | ModuleId::Capabilities => {
             TriState::Auto

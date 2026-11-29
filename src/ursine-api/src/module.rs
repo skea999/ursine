@@ -52,6 +52,8 @@ pub enum ModuleId {
     Tracee,
     /// Linux audit framework, read-only views (SPEC-auditd).
     Auditd,
+    /// Brute-force bans through `fail2ban-client` (SPEC-fail2ban).
+    Fail2ban,
 }
 
 impl ModuleId {
@@ -81,6 +83,7 @@ impl ModuleId {
             Self::Apparmor => "apparmor",
             Self::Tracee => "tracee",
             Self::Auditd => "auditd",
+            Self::Fail2ban => "fail2ban",
         }
     }
 }
@@ -123,6 +126,7 @@ mod tests {
             ModuleId::Apparmor,
             ModuleId::Tracee,
             ModuleId::Auditd,
+            ModuleId::Fail2ban,
         ] {
             let s = serde_json::to_string(&m).unwrap();
             let back: ModuleId = serde_json::from_str(&s).unwrap();

@@ -1238,6 +1238,47 @@ pub const SAMPLES: &[Sample] = &[
         destructive: false,
         dispatch: Dispatch::Gate,
     },
+    // -- fail2ban (SPEC-fail2ban): capability-gated — CI has no fail2ban-client,
+    // so every action hits the Unavailable gate before any tool runs. --
+    Sample {
+        module: ursine_api::ModuleId::Fail2ban,
+        action: "fail2ban_status",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Fail2ban,
+        action: "fail2ban_ban",
+        pairs: &[("jail", "sshd"), ("ip", "192.0.2.10")],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Fail2ban,
+        action: "fail2ban_unban",
+        pairs: &[("jail", "sshd"), ("ip", "192.0.2.10")],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Fail2ban,
+        action: "fail2ban_settings",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Fail2ban,
+        action: "fail2ban_set_settings",
+        pairs: &[
+            ("bantime", "1h"),
+            ("maxretry", "5"),
+            ("ignoreip", "[\"127.0.0.1/8\", \"::1\"]"),
+        ],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
 ];
 
 /// Fixture log created by the dispatch tests before `log_read`/`log_search`.
@@ -1285,6 +1326,11 @@ pub const ALL_ACTIONS: &[&str] = &[
     "cancel_printer_jobs",
     "connect_network",
     "connect_wifi",
+    "fail2ban_ban",
+    "fail2ban_set_settings",
+    "fail2ban_settings",
+    "fail2ban_status",
+    "fail2ban_unban",
     "create_firewall_service",
     "create_snapshot",
     "create_user",

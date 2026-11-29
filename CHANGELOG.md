@@ -878,6 +878,14 @@
 
 ### Added
 
+- `fail2ban` module (SPEC-fail2ban, user decision 2026-11-29): the
+  "Login protection" screen. Shows the fail2ban server state and each jail
+  with its banned addresses; bans and unbans an address (confirmed) and
+  lifts a ban; edits the ban time, find time, max retries and ignored
+  addresses in the Ursine-owned `90-ursine.conf`, config-tested before the
+  server reloads (a rejected file is restored). Capability `fail2ban`
+  (`apk add fail2ban`); parity shipped in the same task: GUI screen +
+  `ursinectl fail2ban_*` + guide + man.
 - `apparmor` module (SPEC-apparmor, user decision 2026-11-10): AppArmor
   through its full CLI surface — `aa-status` view via a tolerant runner
   (exit 1-3 are data), profile modes (`aa-enforce`/`aa-complain`/

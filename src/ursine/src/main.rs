@@ -13,6 +13,7 @@ mod booster;
 mod client;
 mod crontab;
 mod disks;
+mod fail2ban;
 mod firewall;
 mod home;
 mod login;

@@ -132,6 +132,10 @@ pub fn check_capability(sys: &dyn Sysinfo, cap: Capability) -> bool {
         // Same reason as AppArmor above: the audit module runs these three
         // tools only from the fixed directories.
         Capability::Auditd => fixed_dirs_have(sys, &["auditctl", "ausearch", "aureport"]),
+        // Same fixed candidate dirs the module probes (no PATH-only green).
+        Capability::Fail2ban => ["/usr/bin", "/usr/sbin", "/bin", "/sbin"]
+            .iter()
+            .any(|dir| sys.path_exists(&Path::new(dir).join("fail2ban-client"))),
         // Uniform theming: ANY normal login user (uid 1000..60000, aligned
         // with the module's identity check) has a supported shell config.
         // `theming.detect` refines per target user at call time.
@@ -210,5 +214,6 @@ pub fn hints(cap: Capability) -> (&'static str, &'static str) {
         ),
         Capability::Tracee => ("tracee is not installed", "apk add tracee"),
         Capability::Auditd => ("audit tools are not installed", "apk add audit"),
+        Capability::Fail2ban => ("fail2ban is not installed", "apk add fail2ban"),
     }
 }

@@ -18,6 +18,7 @@
 | v3 | OIDC + web + CLI | Planned | OIDC auth, web interface (LAST GUI frontend), thin CLI client (`ursinectl`, scriptable/headless admin + smoke tests; reuses `ursine-api` over the same socket), same UX model; **memory-safe stack required** (Rust→WASM preferred for web; see SPEC-web) |
 | v4 | Incus UI | Planned | Incus management UI in the same product |
 | v5 | ZFS + Pirateus | Planned | ZFS + LINSTOR/Pirateus storage management (FeralOS hyperconverged stack) |
+| Security | Login protection (fail2ban) | Built, VM smoke pending | fail2ban bans, jails and `90-ursine.conf` settings through `fail2ban-client` (SPEC-fail2ban); FeralOS jail set stays package-owned |
 | v6 | Multi-distro | Planned | package-manager/init abstraction for other distros; glibc revisited |
 
 ## Pipeline (v0.1 sprint)
