@@ -79,13 +79,64 @@ fn every_wire_action_has_exactly_one_sample() {
 /// Parse the shared sample the way the CLI would, once per test that
 /// needs the wire `Action` (keeps the sample table the single source).
 fn sample_action(s: &common::Sample) -> ursine_api::Action {
-    let pairs: Vec<(String, String)> = s
+    sample_action_with(s, &[])
+}
+
+/// The sample with the `overrides` pairs replacing the sample's own values
+/// for the same keys (or added when the sample does not carry them).
+fn sample_action_with(s: &common::Sample, overrides: &[(&str, &str)]) -> ursine_api::Action {
+    let mut pairs: Vec<(String, String)> = s
         .pairs
         .iter()
+        .filter(|(k, _)| !overrides.iter().any(|(o, _)| o == k))
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .collect();
+    pairs.extend(
+        overrides
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string())),
+    );
     ursinectl::cli::build_action_with(s.action, &pairs, || Ok("x".to_string()))
         .unwrap_or_else(|e| panic!("{}: {e}", s.action))
+}
+
+#[test]
+fn writes_when_flags_agree_with_the_request_effect() {
+    // The published condition (`writes_when`) and the code that decides the
+    // effect of a request must agree, for every flag of every row: the flag
+    // names a real parameter, `true` makes the request mutating, and with
+    // every flag `false` the request has the row's nominal effect.
+    let mut conditional = 0;
+    for s in common::SAMPLES {
+        let action = sample_action(s);
+        let spec = action.spec();
+        if spec.writes_when.is_empty() {
+            continue;
+        }
+        conditional += 1;
+        let mut off: Vec<(&str, &str)> = Vec::new();
+        for flag in spec.writes_when {
+            assert!(
+                spec.params.iter().any(|p| p.name == *flag),
+                "{}: writes_when names {flag:?}, which is not a parameter",
+                s.action
+            );
+            let on = sample_action_with(s, &[(*flag, "true")]);
+            assert!(on.is_mutating(), "{} with {flag}=true must write", s.action);
+            off.push((*flag, "false"));
+        }
+        let plain = sample_action_with(s, &off);
+        assert_eq!(
+            plain.is_mutating(),
+            spec.effect == ursine_api::catalogue::Effect::Mutating,
+            "{} with every writes_when flag false must have the nominal effect",
+            s.action
+        );
+    }
+    assert!(
+        conditional > 0,
+        "no row publishes a condition: the test checks nothing"
+    );
 }
 
 #[test]
@@ -169,15 +220,23 @@ fn catalogue_document_is_the_documented_shape() {
     assert_eq!(doc["count"], ursine_api::catalogue::ACTIONS.len());
     let actions = doc["actions"].as_array().unwrap();
     assert_eq!(actions.len(), ursine_api::catalogue::ACTIONS.len());
-    // Every row carries the six documented keys and nothing else.
+    // Every row carries the six documented keys and nothing else, plus the
+    // optional `writes_when` condition, which only rows that have one carry.
     for row in actions {
         let mut keys: Vec<&str> = row
             .as_object()
             .unwrap()
             .keys()
             .map(String::as_str)
+            .filter(|key| *key != "writes_when")
             .collect();
         keys.sort_unstable();
+        if let Some(condition) = row.get("writes_when") {
+            assert!(
+                condition.as_array().is_some_and(|flags| !flags.is_empty()),
+                "row {row}: writes_when must be a non-empty list"
+            );
+        }
         assert_eq!(
             keys,
             [

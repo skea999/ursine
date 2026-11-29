@@ -505,7 +505,7 @@ ACTION                         MODULE            EFFECT     DESTRUCTIVE PARAMS
 status                         system            read-only  no
 …
 install_apk                    packages_apk      mutating   no          package
-list_apk_updates               packages_apk      read-only  no          refresh?
+list_apk_updates               packages_apk      read-only (writes when refresh=true) no          refresh?
 remove_regex_nix               packages_nix      mutating   by request  pattern, dry_run?
 format_disk                    disks             mutating   always      device, fstype, confirm_device
 ```
@@ -523,10 +523,15 @@ humans and may gain columns):
   capable action is listed as `mutating` with `previewable: true`: the
   request-level effect is read-only only while `dry_run` is true.
 - `destructive` is the `--yes` verdict of the *variant*: `never`,
-  `always` or `request` (the payload decides). `list_apk_updates` is
-  `read-only` because the cached-index diff writes nothing; the request
-  carrying `refresh=true` runs `apk update` and reports `mutating`, just
-  like a `dry_run=true` request reports `read-only`.
+  `always` or `request` (the payload decides).
+- `writes_when` (optional) lists the boolean parameters that, when `true`,
+  turn this read into a write. `list_apk_updates` carries
+  `"writes_when":["refresh"]`: its cached-index diff writes nothing, but the
+  request with `refresh=true` runs `apk update` and reports `mutating`, just
+  like a `dry_run=true` request reports `read-only`. The field is omitted
+  when a row has no condition. It is additive, so the schema stays
+  `ursine.actions/1`. The human table shows the condition in the effect
+  column, e.g. `read-only (writes when refresh=true)`.
 - `params[].required` is `true` when the wire rejects a request that omits
   the field. There is no full JSON Schema yet: the catalogue carries names
   and the required flag only, never a type or a value constraint.

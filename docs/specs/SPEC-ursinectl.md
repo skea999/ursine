@@ -83,7 +83,9 @@ ursinectl [--json] [--yes] [--as-user U] [--config PATH] \
   CLI list: it comes from `ursine-api` (`Action::is_destructive`), one row per
   action in `ursine-api/src/catalogue.rs`.
 - `ursinectl actions [--json]` prints the action catalogue: wire name, module,
-  read-only vs mutating, the `--yes` gate and the parameters. Metadata only —
+  read-only vs mutating (with the `writes_when` parameter that turns a read
+  into a write, where a row has one), the `--yes` gate and the parameters.
+  Metadata only —
   no root, no config, no audit line. `--json` emits the stable
   `ursine.actions/1` document; the table is for humans.
 - Exit codes: 0 ok, 1 action/API error, 2 usage/root-gate/confirmation.

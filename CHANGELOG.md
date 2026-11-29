@@ -59,6 +59,14 @@
   naming `search_apk`, before any job starts; the GUI shows the reason in
   plain words under the job output and `ursinectl` prints `job failed: <reason>`
   on stderr (#47)
+- **The catalogue publishes the argument that turns a read into a write**:
+  `ursinectl actions` listed `list_apk_updates` as `read-only`, although
+  `refresh=true` runs `apk update`; each row now carries an optional
+  `writes_when` list (`["refresh"]` on that row, omitted elsewhere, so the
+  schema id stays `ursine.actions/1`), the human table shows the condition,
+  and a test checks every named flag against the effect the request really
+  has (#39).
+
 - **The log list no longer offers files the reader refuses**: `list_logs`
   answered 50 files on a FeralOS install, among them the binary records
   `btmp`, `wtmp` and `lastlog`, and reading one answered `not a text log

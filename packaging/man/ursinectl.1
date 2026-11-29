@@ -358,6 +358,15 @@ and rewrites the index files). Its answer also carries
 or null when never fetched). Clients should gate refresh timers on the
 .I effect
 they read here instead of keeping their own list.
+A row whose read turns into a write under a parameter carries an optional
+.I writes_when
+list naming that parameter: the request with the flag set to
+.B true
+is mutating. The key is omitted when empty and the schema id is unchanged.
+The table shows the condition in the effect column, for example:
+.RS
+.B "read-only (writes when refresh=true)"
+.RE
 .SH DESTRUCTIVE ACTIONS
 Removing, deleting, rolling back, garbage collecting and applying
 restores/crontab/booster/apparmor/theme changes require

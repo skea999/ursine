@@ -394,12 +394,22 @@ pub fn actions_table() -> String {
     out
 }
 
-/// `read-only` / `mutating` for the table.
-fn effect_label(spec: &ActionSpec) -> &'static str {
-    match spec.effect {
+/// `read-only` / `mutating` for the table; a read with a `writes_when`
+/// condition names it, e.g. `read-only (writes when refresh=true)`.
+fn effect_label(spec: &ActionSpec) -> String {
+    let base = match spec.effect {
         Effect::ReadOnly => "read-only",
         Effect::Mutating => "mutating",
+    };
+    if spec.writes_when.is_empty() {
+        return base.to_string();
     }
+    let conditions: Vec<String> = spec
+        .writes_when
+        .iter()
+        .map(|flag| format!("{flag}=true"))
+        .collect();
+    format!("{base} (writes when {})", conditions.join(", "))
 }
 
 /// `--yes` column: `no`, `always` or `by request` (payload decides).
@@ -936,6 +946,15 @@ mod tests {
         assert!(
             remove_regex.ends_with("pattern, dry_run?"),
             "{remove_regex}"
+        );
+        // A read that a payload turns into a write names the condition.
+        let refresh = lines
+            .iter()
+            .find(|line| line.split_whitespace().next() == Some("list_apk_updates"))
+            .unwrap();
+        assert!(
+            refresh.contains("read-only (writes when refresh=true)"),
+            "{refresh}"
         );
     }
 }

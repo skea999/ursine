@@ -74,6 +74,10 @@ pub struct ActionSpec {
     pub gate: Gate,
     /// Accepted parameters, in `Action` declaration order.
     pub params: &'static [Param],
+    /// Boolean parameters that, when `true`, turn this read into a write
+    /// (e.g. `list_apk_updates` with `refresh`). Empty for every other row;
+    /// published as `writes_when` only when non-empty.
+    pub writes_when: &'static [&'static str],
 }
 
 impl ActionSpec {
@@ -86,7 +90,7 @@ impl ActionSpec {
 
     /// The documented `ursine.actions/1` JSON row.
     pub fn to_json(&self) -> Value {
-        json!({
+        let mut row = json!({
             "name": self.name,
             "module": self.module.as_str(),
             "effect": self.effect,
@@ -97,7 +101,13 @@ impl ActionSpec {
                 .iter()
                 .map(|p| json!({ "name": p.name, "required": p.required }))
                 .collect::<Vec<Value>>(),
-        })
+        });
+        // Additive in `ursine.actions/1`: a row without a condition keeps the
+        // six keys it always had.
+        if let Some(map) = row.as_object_mut().filter(|_| !self.writes_when.is_empty()) {
+            map.insert("writes_when".to_owned(), json!(self.writes_when));
+        }
+        row
     }
 }
 
@@ -124,6 +134,7 @@ const fn row(
         effect,
         gate,
         params,
+        writes_when: &[],
     }
 }
 
@@ -447,13 +458,16 @@ const UPGRADE_APK: ActionSpec = row(
 );
 // the cached index keeps the default a read; `refresh = true` runs
 // `apk update`, which rewrites the index files, and is mutating
-const LIST_APK_UPDATES: ActionSpec = row(
-    "list_apk_updates",
-    ModuleId::PackagesApk,
-    Effect::ReadOnly,
-    Gate::Never,
-    &[param("refresh", false)],
-);
+const LIST_APK_UPDATES: ActionSpec = ActionSpec {
+    writes_when: &["refresh"],
+    ..row(
+        "list_apk_updates",
+        ModuleId::PackagesApk,
+        Effect::ReadOnly,
+        Gate::Never,
+        &[param("refresh", false)],
+    )
+};
 const UPGRADE_APK_PACKAGE: ActionSpec = row(
     "upgrade_apk_package",
     ModuleId::PackagesApk,
@@ -2070,6 +2084,18 @@ mod tests {
                 ],
             })
         );
+    }
+
+    #[test]
+    fn list_apk_updates_publishes_its_refresh_condition() {
+        // `refresh=true` runs `apk update`: the row must say so, or a client
+        // trusting `effect: read_only` would treat that request as harmless.
+        assert_eq!(
+            row_named("list_apk_updates").to_json()["writes_when"],
+            json!(["refresh"])
+        );
+        // A plain read carries no condition: the key is omitted, not empty.
+        assert!(row_named("status").to_json().get("writes_when").is_none());
     }
 
     #[test]
