@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.50.0] — 2026-11-29
+
 ### Added
 
 - **`tracee` module** (SPEC-tracee, FeralOS complete-security stack): runtime
