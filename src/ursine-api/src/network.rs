@@ -50,6 +50,10 @@ pub struct NetworkProfile {
     /// `NetworkManager` type (`802-11-wireless`, `vpn`, `wireguard`, …).
     pub kind: String,
     pub active: bool,
+    /// Wi-Fi network a `802-11-wireless` profile joins; the profile name
+    /// may differ. Absent for every other kind, and when the lookup failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssid: Option<String>,
 }
 
 /// `NetworkManager` state.
@@ -63,4 +67,40 @@ pub struct NetworkView {
     /// Saved connection profiles (for forget and VPN controls).
     #[serde(default)]
     pub profiles: Vec<NetworkProfile>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vpn_profile_omits_ssid_on_the_wire() {
+        let vpn = NetworkProfile {
+            name: "vpn work".to_string(),
+            kind: "vpn".to_string(),
+            active: false,
+            ssid: None,
+        };
+        let json = serde_json::to_string(&vpn).unwrap();
+        assert!(!json.contains("ssid"), "{json}");
+    }
+
+    #[test]
+    fn profile_without_ssid_field_still_deserializes() {
+        let parsed: NetworkProfile =
+            serde_json::from_str(r#"{"name":"vpn work","kind":"vpn","active":false}"#).unwrap();
+        assert_eq!(parsed.ssid, None);
+    }
+
+    #[test]
+    fn wireless_profile_carries_its_ssid() {
+        let wifi = NetworkProfile {
+            name: "Home".to_string(),
+            kind: "802-11-wireless".to_string(),
+            active: true,
+            ssid: Some("Vodafone-A3F2".to_string()),
+        };
+        let json = serde_json::to_string(&wifi).unwrap();
+        assert!(json.contains(r#""ssid":"Vodafone-A3F2""#), "{json}");
+    }
 }

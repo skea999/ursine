@@ -229,7 +229,10 @@ listing.
 and `set_network_connection up=false` deactivates one — both are
 destructive and require `--yes`; `up=true` activates (VPN connect).
 `get_network` also lists every saved profile (`profiles`) and the GUI
-derives its VPN section from `vpn`/`wireguard` kinds.
+derives its VPN section from `vpn`/`wireguard` kinds. A Wi-Fi profile
+(`802-11-wireless`) carries `ssid`, the network it joins, which can differ
+from the profile name; the field is absent on other kinds and when the
+lookup failed.
 
 `set_network_ipv4` rewrites the profile's IPv4 settings (`dhcp` clears
 addresses/gateway/DNS and takes none of them; `static` needs at least

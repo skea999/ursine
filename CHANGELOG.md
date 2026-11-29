@@ -15,6 +15,11 @@
 
 ### Fixed
 
+- **A saved Wi-Fi profile names the network it joins** (`ursine-api`,
+  `ursine-core`, GUI): `get_network` profiles carry `ssid` for
+  `802-11-wireless` profiles, and the Saved connections list shows
+  `joins <SSID>` when it differs from the profile name (#44).
+
 - **The log list no longer offers files the reader refuses**: `list_logs`
   answered 50 files on a FeralOS install, among them the binary records
   `btmp`, `wtmp` and `lastlog`, and reading one answered `not a text log

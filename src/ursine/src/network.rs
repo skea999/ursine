@@ -1,7 +1,7 @@
 //! Network screen: `NetworkManager` devices and Wi-Fi.
 
 use crate::prelude::*;
-use ursine_api::NetworkView;
+use ursine_api::{NetworkProfile, NetworkView};
 
 use crate::package_ui::{text_row, ConfirmVm};
 
@@ -162,12 +162,7 @@ impl NetworkState {
                 for profile in &view.profiles {
                     let name = profile.name.clone();
                     saved = saved.add(settings::item(
-                        format!(
-                            "{} · {}{}",
-                            profile.name,
-                            profile.kind,
-                            if profile.active { " · active" } else { "" }
-                        ),
+                        profile_label(profile),
                         button::destructive("Forget…").on_press_maybe(
                             (!self.action_busy).then_some(Message::NetworkForgetRequested(name)),
                         ),
@@ -327,10 +322,45 @@ impl NetworkState {
     }
 }
 
+/// One saved-connection row: `name · kind`, then the Wi-Fi network the
+/// profile joins when that differs from its name, then `active` when up.
+fn profile_label(profile: &NetworkProfile) -> String {
+    let joins = profile
+        .ssid
+        .as_deref()
+        .filter(|ssid| *ssid != profile.name)
+        .map(|ssid| format!(" · joins {ssid}"))
+        .unwrap_or_default();
+    let active = if profile.active { " · active" } else { "" };
+    format!("{} · {}{joins}{active}", profile.name, profile.kind)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ursine_api::{NetworkDevice, NetworkIpv4Settings, NetworkView};
+
+    #[test]
+    fn profile_label_names_the_wifi_network_when_it_differs() {
+        let profile = |name: &str, ssid: Option<&str>, active: bool| NetworkProfile {
+            name: name.into(),
+            kind: "802-11-wireless".into(),
+            active,
+            ssid: ssid.map(str::to_string),
+        };
+        assert_eq!(
+            profile_label(&profile("Home", Some("Vodafone-A3F2"), true)),
+            "Home · 802-11-wireless · joins Vodafone-A3F2 · active"
+        );
+        assert_eq!(
+            profile_label(&profile("Vodafone-A3F2", Some("Vodafone-A3F2"), false)),
+            "Vodafone-A3F2 · 802-11-wireless"
+        );
+        assert_eq!(
+            profile_label(&profile("Home", None, false)),
+            "Home · 802-11-wireless"
+        );
+    }
 
     fn view_with_settings() -> NetworkView {
         NetworkView {

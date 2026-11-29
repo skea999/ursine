@@ -148,12 +148,36 @@ async fn read_view() -> Result<NetworkView, ApiError> {
         "no",
         "-t",
         "-f",
-        "NAME,TYPE,DEVICE",
+        "NAME,UUID,TYPE,DEVICE",
         "connection",
         "show",
     ])
     .await?;
-    let profiles = parse_profiles(&profiles);
+    let mut profiles = parse_profiles(&profiles);
+    for (uuid, profile) in &mut profiles {
+        // The list form cannot print setting columns, so the SSID is one
+        // call per wireless profile, addressed by UUID because names are
+        // not unique. A failed call leaves the SSID unknown; it never fails
+        // the whole read.
+        if profile.kind != "802-11-wireless" {
+            continue;
+        }
+        if let Ok(output) = run(&[
+            "--escape",
+            "no",
+            "-g",
+            "802-11-wireless.ssid",
+            "connection",
+            "show",
+            "uuid",
+            uuid,
+        ])
+        .await
+        {
+            profile.ssid = parse_ssid(&output);
+        }
+    }
+    let profiles = profiles.into_iter().map(|(_, profile)| profile).collect();
     Ok(NetworkView {
         wifi_enabled: radio.trim() == "enabled",
         devices,
@@ -162,26 +186,39 @@ async fn read_view() -> Result<NetworkView, ApiError> {
     })
 }
 
-/// `nmcli -t -f NAME,TYPE,DEVICE connection show` rows; an empty
-/// DEVICE column means the profile is inactive.
-fn parse_profiles(output: &str) -> Vec<NetworkProfile> {
+/// `nmcli -t -f NAME,UUID,TYPE,DEVICE connection show` rows, as
+/// `(uuid, profile)` pairs; an empty DEVICE column means the profile is
+/// inactive. The UUID stays with the row because the SSID lookup needs it.
+fn parse_profiles(output: &str) -> Vec<(String, NetworkProfile)> {
     output
         .lines()
         .filter_map(|line| {
-            let mut fields = line.splitn(3, ':');
-            let name = fields.next()?.to_string();
+            // Split from the right: with `--escape no` only the NAME column
+            // can hold a `:`; UUID, TYPE and DEVICE never do.
+            let mut fields = line.rsplitn(4, ':');
+            let device = fields.next()?;
             let kind = fields.next()?.to_string();
-            let device = fields.next().unwrap_or_default();
+            let uuid = fields.next()?.to_string();
+            let name = fields.next()?.to_string();
             if name.is_empty() || kind.is_empty() {
                 return None;
             }
-            Some(NetworkProfile {
+            let profile = NetworkProfile {
                 name,
                 kind,
                 active: !device.is_empty(),
-            })
+                ssid: None,
+            };
+            Some((uuid, profile))
         })
         .collect()
+}
+
+/// Answer of `nmcli -g 802-11-wireless.ssid connection show uuid <UUID>`:
+/// one line, `None` when the setting is empty.
+fn parse_ssid(output: &str) -> Option<String> {
+    let ssid = output.strip_suffix('\n').unwrap_or(output);
+    (!ssid.is_empty()).then(|| ssid.to_string())
 }
 
 fn parse_devices(output: &str) -> Vec<NetworkDevice> {
@@ -499,17 +536,42 @@ mod tests {
     #[test]
     fn parses_saved_profiles() {
         let profiles = parse_profiles(concat!(
-            "eth0:802-3-ethernet:eth0\n",
-            "Home Wi-Fi:802-11-wireless:wlan0\n",
-            "niuma:wireguard:\n",
-            "vpn work:vpn:\n",
+            "eth0:1f0c0000-0000-4000-8000-000000000001:802-3-ethernet:eth0\n",
+            "Home Wi-Fi:6a2b1c3d-0000-4000-8000-000000000002:802-11-wireless:wlan0\n",
+            "niuma:6a2b1c3d-0000-4000-8000-000000000003:wireguard:\n",
+            "vpn work:6a2b1c3d-0000-4000-8000-000000000004:vpn:\n",
         ));
         assert_eq!(profiles.len(), 4);
-        assert!(profiles[0].active);
-        assert_eq!(profiles[1].name, "Home Wi-Fi");
-        assert!(profiles[1].active);
-        assert!(!profiles[2].active);
-        assert_eq!(profiles[3].kind, "vpn");
+        assert_eq!(profiles[0].0, "1f0c0000-0000-4000-8000-000000000001");
+        assert!(profiles[0].1.active);
+        assert_eq!(profiles[1].1.name, "Home Wi-Fi");
+        assert_eq!(profiles[1].1.kind, "802-11-wireless");
+        assert!(profiles[1].1.active);
+        assert!(!profiles[2].1.active);
+        assert_eq!(profiles[3].1.kind, "vpn");
+        assert!(profiles.iter().all(|(_, profile)| profile.ssid.is_none()));
+    }
+
+    #[test]
+    fn profile_name_with_colon_keeps_its_uuid() {
+        let profiles =
+            parse_profiles("Cafe: Wi-Fi:6a2b1c3d-0000-4000-8000-000000000005:802-11-wireless:\n");
+        assert_eq!(profiles.len(), 1);
+        assert_eq!(profiles[0].0, "6a2b1c3d-0000-4000-8000-000000000005");
+        assert_eq!(profiles[0].1.name, "Cafe: Wi-Fi");
+        assert_eq!(profiles[0].1.kind, "802-11-wireless");
+        assert!(!profiles[0].1.active);
+    }
+
+    #[test]
+    fn parses_wireless_ssid_answer() {
+        assert_eq!(
+            parse_ssid("Vodafone-A3F2\n").as_deref(),
+            Some("Vodafone-A3F2")
+        );
+        assert_eq!(parse_ssid("Cafe: Wi-Fi\n").as_deref(), Some("Cafe: Wi-Fi"));
+        assert_eq!(parse_ssid("\n"), None);
+        assert_eq!(parse_ssid(""), None);
     }
 
     #[test]
