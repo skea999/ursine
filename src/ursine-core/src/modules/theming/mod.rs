@@ -16,6 +16,7 @@ mod apps;
 mod color;
 mod cosmic;
 mod dms;
+mod wallpaper;
 mod wayle;
 mod write;
 
@@ -57,6 +58,18 @@ pub async fn handle(
             .await?;
             serde_json::to_value(report)
                 .map_err(|e| ApiError::internal(format!("encode apply report: {e}")))
+        }
+        Action::WallpaperSet { path, fit, monitor } => {
+            let (home, uid, _gid) = target_identity(ctx.as_user)?;
+            wallpaper::set(
+                ctx.as_user,
+                &home,
+                uid,
+                path,
+                fit.as_deref(),
+                monitor.as_deref(),
+            )
+            .await
         }
         _ => Err(ApiError::invalid(format!(
             "action {} is not valid for module theming",
@@ -163,10 +176,16 @@ fn prefer_source(presence: ShellPresence) -> Option<ThemeSource> {
     }
 }
 
-/// True when Wayle runs as `uid` (scan `/proc`, cheap and read-only).
+/// True when Wayle runs as `uid`.
 fn wayle_running(uid: u32) -> bool {
+    wayle_process(uid).is_some()
+}
+
+/// The `/proc/<pid>` folder of the running Wayle of `uid` (scan `/proc`,
+/// cheap and read-only). The wallpaper action reads its environment.
+pub(super) fn wayle_process(uid: u32) -> Option<PathBuf> {
     let Ok(entries) = std::fs::read_dir("/proc") else {
-        return false;
+        return None;
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
@@ -194,10 +213,10 @@ fn wayle_running(uid: u32) -> bool {
             .unwrap_or_default();
         let base = argv0.rsplit('/').next().unwrap_or_default();
         if base == "wayle" {
-            return true;
+            return Some(dir);
         }
     }
-    false
+    None
 }
 
 /// Current state of the minimize toggle: read back from the written

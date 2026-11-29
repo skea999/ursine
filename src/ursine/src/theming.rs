@@ -13,6 +13,13 @@ pub struct ThemingState {
     /// Set when the user pressed Apply; the write happens only after the
     /// confirm step (SPEC: apply behind confirmation).
     pub confirm_apply: bool,
+    /// Image path typed for the wallpaper (must be inside the home folder;
+    /// the daemon checks it).
+    pub wallpaper_path: String,
+    /// Set when the user pressed Set wallpaper; the change runs only after
+    /// the confirm step.
+    pub confirm_wallpaper: bool,
+    pub wallpaper_busy: bool,
     /// GUI checkbox: include the minimize button in the baseline.
     pub show_minimize: bool,
     pub status: Option<ThemingStatus>,
@@ -32,8 +39,13 @@ impl ThemingState {
             self.error.as_ref(),
             self.message.as_deref(),
             self.busy.then_some("Reading the shell theme…"),
-            self.apply_busy
-                .then_some("Applying the theme to every toolkit…"),
+            if self.apply_busy {
+                Some("Applying the theme to every toolkit…")
+            } else if self.wallpaper_busy {
+                Some("Setting the wallpaper…")
+            } else {
+                None
+            },
         ));
 
         let Some(status) = &self.status else {
@@ -95,6 +107,29 @@ impl ThemingState {
             );
             items.push(
                 text("Writes theme files in your home (GTK, Qt, KDE, Flatpak, COSMIC, session). Some changes apply after you restart apps or the session.")
+                    .into(),
+            );
+        }
+
+        if !self.confirm_wallpaper {
+            items.push(text::heading("Wallpaper").into());
+            items.push(
+                text_input(
+                    "image path inside your home folder, for example /home/you/pictures/a.png",
+                    &self.wallpaper_path,
+                )
+                .on_input(Message::ThemingWallpaperPathChanged)
+                .into(),
+            );
+            items.push(
+                button::suggested("Set wallpaper")
+                    .on_press_maybe(
+                        (!self.wallpaper_path.trim().is_empty()
+                            && !self.wallpaper_busy
+                            && !self.apply_busy
+                            && !self.busy)
+                            .then_some(Message::ThemingWallpaperRequested),
+                    )
                     .into(),
             );
         }
@@ -250,6 +285,23 @@ impl ThemingState {
             destructive: false,
         })
     }
+
+    /// Pending wallpaper confirmation as modal data.
+    pub(crate) fn pending_wallpaper_confirm(&self) -> Option<ConfirmVm<'_>> {
+        self.confirm_wallpaper.then(|| ConfirmVm {
+            title: "Confirm wallpaper".to_string(),
+            rows: vec![(
+                "Consequences".to_string(),
+                text_row(
+                    "Set this image as the desktop wallpaper through Wayle and regenerate the theme palette from it.",
+                ),
+            )],
+            confirm: Message::ThemingWallpaperConfirmed,
+            cancel: Message::ThemingWallpaperCancelled,
+            armed: !self.wallpaper_busy,
+            destructive: false,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -306,6 +358,16 @@ mod tests {
         let _ = state.view();
         // Confirmation step renders before any write is dispatched.
         state.confirm_apply = true;
+        let _ = state.view();
+    }
+
+    #[test]
+    fn wallpaper_change_waits_for_the_confirm_step() {
+        let mut state = ThemingState::default();
+        assert!(state.pending_wallpaper_confirm().is_none());
+        state.wallpaper_path = "/home/you/pictures/a.png".to_string();
+        state.confirm_wallpaper = true;
+        assert!(state.pending_wallpaper_confirm().is_some());
         let _ = state.view();
     }
 

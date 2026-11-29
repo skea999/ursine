@@ -957,6 +957,13 @@ pub const SAMPLES: &[Sample] = &[
         destructive: true,
         dispatch: Dispatch::Gate,
     },
+    Sample {
+        module: ursine_api::ModuleId::Theming,
+        action: "wallpaper_set",
+        pairs: &[("path", "/home/ci/pictures/a.png")],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
     // -- logs (always available) --
     Sample {
         module: ursine_api::ModuleId::Logs,
@@ -1349,5 +1356,6 @@ pub const ALL_ACTIONS: &[&str] = &[
     "upgrade_apk_package",
     "upgrade_regex_nix",
     "validate_niri_config",
+    "wallpaper_set",
     "wipe_history_nix",
 ];

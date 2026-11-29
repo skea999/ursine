@@ -966,6 +966,27 @@ pub async fn theming_snapshot(token: SessionToken) -> Result<ursine_api::ThemeSn
         .map_err(|e| ApiError::internal(format!("decode theme snapshot: {e}")))
 }
 
+/// Set the desktop wallpaper through Wayle as the session user. Answers
+/// whether Wayle's palette could be read back afterwards.
+pub async fn theming_wallpaper_set(token: SessionToken, path: String) -> Result<bool, ApiError> {
+    let value = call_with_timeout(
+        token,
+        ModuleId::Theming,
+        Action::WallpaperSet {
+            path,
+            fit: None,
+            monitor: None,
+        },
+        None,
+        Duration::from_secs(60),
+    )
+    .await?;
+    value
+        .get("palette_ready")
+        .and_then(serde_json::Value::as_bool)
+        .ok_or_else(|| ApiError::internal("decode wallpaper reply"))
+}
+
 /// Apply the snapshot to every available target (writes user config).
 pub async fn theming_apply(
     token: SessionToken,

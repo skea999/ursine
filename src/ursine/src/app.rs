@@ -576,6 +576,16 @@ pub enum Message {
     ThemingApplyConfirmed,
     /// User cancelled the confirmation.
     ThemingApplyCancelled,
+    /// Wallpaper path text changed.
+    ThemingWallpaperPathChanged(String),
+    /// Set wallpaper pressed: ask for confirmation first.
+    ThemingWallpaperRequested,
+    /// Confirmation accepted: run `wallpaper_set`.
+    ThemingWallpaperConfirmed,
+    /// Confirmation dismissed.
+    ThemingWallpaperCancelled,
+    /// `wallpaper_set` finished (answers whether the palette reads back).
+    ThemingWallpaperFinished(u64, Result<bool, ApiError>),
     /// `theme_apply` finished with a per-target report.
     ThemingApplyFinished(u64, Result<ThemeApplyReport, ApiError>),
     /// Open the log viewer (also the Refresh action).
@@ -861,6 +871,13 @@ impl cosmic::Application for App {
             Message::ThemingApply => self.theming.confirm_apply = true,
             Message::ThemingApplyConfirmed => return self.apply_theming(),
             Message::ThemingApplyCancelled => self.theming.confirm_apply = false,
+            Message::ThemingWallpaperPathChanged(path) => self.theming.wallpaper_path = path,
+            Message::ThemingWallpaperRequested => self.theming.confirm_wallpaper = true,
+            Message::ThemingWallpaperConfirmed => return self.set_wallpaper(),
+            Message::ThemingWallpaperCancelled => self.theming.confirm_wallpaper = false,
+            Message::ThemingWallpaperFinished(epoch, result) => {
+                return self.finish_wallpaper(epoch, result);
+            }
             Message::ThemingApplyFinished(epoch, result) => {
                 return self.finish_theming_apply(epoch, result);
             }
@@ -2288,6 +2305,7 @@ impl App {
             .or_else(|| self.services.pending_confirm())
             .or_else(|| self.snapshots.pending_confirm())
             .or_else(|| self.theming.pending_confirm())
+            .or_else(|| self.theming.pending_wallpaper_confirm())
             .or_else(|| self.users.pending_confirm());
         if let Some(confirm) = other {
             return Some(crate::package_ui::confirm_dialog(vec![confirm]));
@@ -5124,6 +5142,62 @@ impl App {
                     "Applied: {written} written, {failed} failed. Restart apps or the session to see every change."
                 ));
                 self.theming.report = Some(report);
+            }
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.theming.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
+    /// Run `wallpaper_set` for the typed path (the daemon validates it).
+    fn set_wallpaper(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        let path = self.theming.wallpaper_path.trim().to_string();
+        if self.theming.wallpaper_busy || self.theming.apply_busy || self.theming.busy {
+            return Task::none();
+        }
+        if path.is_empty() {
+            return Task::none();
+        }
+        self.theming.wallpaper_busy = true;
+        // Leave the confirmation step behind, as the apply path does.
+        self.theming.confirm_wallpaper = false;
+        self.theming.error = None;
+        self.theming.message = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(async move {
+            Message::ThemingWallpaperFinished(
+                epoch,
+                client::theming_wallpaper_set(token, path).await,
+            )
+        })
+        .map(cosmic::Action::App)
+    }
+
+    fn finish_wallpaper(
+        &mut self,
+        epoch: u64,
+        result: Result<bool, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        self.theming.wallpaper_busy = false;
+        match result {
+            Ok(palette_ready) => {
+                self.theming.message = Some(if palette_ready {
+                    "Wallpaper set. The theme palette follows the new image.".to_string()
+                } else {
+                    "Wallpaper set. Wayle has not written its palette yet; the theme updates when it does.".to_string()
+                });
+                return self.load_theming();
             }
             Err(error) => {
                 if self.handle_session_error(&error) {

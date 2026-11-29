@@ -368,7 +368,13 @@ code 1 even though the call itself succeeded.
 
 ### theming
 
-`theme_detect`, `theme_get`, `theme_apply [show_minimize=false]`
+`theme_detect`, `theme_get`, `theme_apply [show_minimize=false]`,
+`wallpaper_set path=… [fit=…] [monitor=…]`
+
+`wallpaper_set` runs `wayle wallpaper set` as the session user. `path` must be an
+image (png, jpg, jpeg, webp, gif, bmp) inside the home folder, after symlinks and
+`..` are resolved; `fit` is fill, fit, center, tile or stretch. The answer
+`{"palette_ready": bool}` says whether Wayle's matugen palette reads back.
 
 ### logs
 

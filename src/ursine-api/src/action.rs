@@ -771,6 +771,15 @@ pub enum Action {
         #[serde(default = "default_show_minimize")]
         show_minimize: bool,
     },
+    /// Set the desktop wallpaper through `wayle wallpaper set`, as the session
+    /// user. `path` must be an image file inside the user's home folder;
+    /// `fit` is one of Wayle's fit modes, `monitor` an output name. Answers
+    /// `{"palette_ready": bool}`.
+    WallpaperSet {
+        path: String,
+        fit: Option<String>,
+        monitor: Option<String>,
+    },
 
     // -- logs (SPEC-logs) --
     /// Discover log files under `/var/log` (fresh scan — new files show up).

@@ -110,7 +110,7 @@ MODULES (wire name; short alias in parentheses):
                       list_groups, set_groups
   niri                get_niri_config, validate_niri_config,
                       set_niri_section
-  theming             theme_detect, theme_get, theme_apply
+  theming             theme_detect, theme_get, theme_apply, wallpaper_set
   logs                log_list, log_read, log_search
   crontab             crontab_get, crontab_set
   booster             booster_config_get, booster_config_set,

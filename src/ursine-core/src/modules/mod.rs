@@ -263,6 +263,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ThemeDetect => "theme_detect",
         Action::ThemeGet => "theme_get",
         Action::ThemeApply { .. } => "theme_apply",
+        Action::WallpaperSet { .. } => "wallpaper_set",
         Action::LogList => "log_list",
         Action::LogRead { .. } => "log_read",
         Action::LogSearch { .. } => "log_search",

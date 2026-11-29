@@ -212,6 +212,30 @@ exists: until `ursine-titlebar` ships, minimized/maximized clicks are gone
 (keyboard binds still work). Ship the config removal behind the same Apply
 step so it moves with the feature.
 
+## Wallpaper (`wallpaper_set`)
+
+`wallpaper_set { path, fit?, monitor? }` sets the desktop wallpaper through
+Wayle's own command line, run as the session user. The daemon runs as root, so
+the path is a trust boundary and is checked before any process starts:
+
+- `path` must be absolute and must resolve (symlinks and `..` included) to a
+  regular file inside the user's home folder; containment compares path
+  components, never string prefixes. Image extensions only: png, jpg, jpeg,
+  webp, gif, bmp (case ignored). Anything else is `invalid` with a `fix`.
+- `fit` is one of Wayle's fit modes (`fill`, `fit`, `center`, `tile`,
+  `stretch`, from Wayle v0.7.0 `FitModeArg`). `monitor` matches
+  `[A-Za-z0-9._-]{1,64}`.
+- The command is an argv: `env DBUS_SESSION_BUS_ADDRESS=… XDG_RUNTIME_DIR=…
+  [WAYLAND_DISPLAY=…] wayle wallpaper set <path> [--fit <fit>] [--monitor <m>]`.
+  The session variables come from the NUL-separated environment of the running
+  Wayle process of that uid. No running Wayle, or no bus address or runtime
+  folder in its environment, is `unavailable` with the fix "log in to the
+  desktop first". The Wayle command line reaches the shell over the session
+  bus; that is Wayle's component, not a D-Bus client of ours.
+- Answer: `{"palette_ready": bool}`, read back with the same matugen cache reader
+  `theme_get` uses. The action is mutating and needs no `--yes`; the GUI asks for
+  confirmation before it runs.
+
 ## Rules
 
 - Thin frontend: GUI only shows snapshot + status + triggers `detect/get/apply`.

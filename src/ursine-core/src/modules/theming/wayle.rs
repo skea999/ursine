@@ -56,7 +56,7 @@ pub(super) fn snapshot(
         }
         return Err(ApiError::unavailable(
             "wayle matugen palette not generated yet",
-            "set a wallpaper once in Wayle so matugen writes ~/.cache/wayle/matugen-colors.json",
+            "set a wallpaper with `ursinectl theming wallpaper_set path=<image>` so matugen writes ~/.cache/wayle/matugen-colors.json",
         ));
     }
 
@@ -277,6 +277,19 @@ blue = "#35a639"
         // fg-muted drives the outline (matches the shell's muted borders).
         assert_ne!(snapshot.colors.outline, snapshot.colors.background);
         let _ = contrast_on(&snapshot.colors.background);
+    }
+
+    #[test]
+    fn matugen_without_cache_names_the_wallpaper_action() {
+        let err = snapshot("[styling]\ntheme-provider = \"matugen\"\n", None).unwrap_err();
+        assert_eq!(err.code, ursine_api::ErrorCode::Unavailable);
+        assert!(
+            err.fix
+                .as_deref()
+                .is_some_and(|fix| fix.contains("theming wallpaper_set path=")),
+            "{:?}",
+            err.fix
+        );
     }
 
     #[test]

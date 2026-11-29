@@ -18,6 +18,12 @@
   points outside the zoneinfo tree), and `list_timezones` answers every zone
   name `set_timezone` accepts, sorted, from the same check that validates a
   zone (#43).
+- **Wallpaper** (`ursine-core`, `ursine-api`, `ursinectl`, GUI): the Theming
+  section sets the desktop wallpaper through `wayle wallpaper set` as the
+  session user, behind a confirmation step. `wallpaper_set path=… [fit=…]
+  [monitor=…]` refuses any path that does not resolve to an image file inside
+  the user's home folder, and answers whether the matugen palette reads back
+  (#45).
 
 ### Fixed
 

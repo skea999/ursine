@@ -1141,6 +1141,17 @@ const THEME_APPLY: ActionSpec = row(
     Gate::Always,
     &[param("show_minimize", false)],
 );
+const WALLPAPER_SET: ActionSpec = row(
+    "wallpaper_set",
+    ModuleId::Theming,
+    Effect::Mutating,
+    Gate::Never,
+    &[
+        param("path", true),
+        param("fit", false),
+        param("monitor", false),
+    ],
+);
 
 // -- Logs --
 const LOG_LIST: ActionSpec = row(
@@ -1488,6 +1499,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     THEME_DETECT,
     THEME_GET,
     THEME_APPLY,
+    WALLPAPER_SET,
     // -- Theming --
     LOG_LIST,
     LOG_READ,
@@ -1650,6 +1662,7 @@ impl Action {
             Self::ThemeDetect => &THEME_DETECT,
             Self::ThemeGet => &THEME_GET,
             Self::ThemeApply { .. } => &THEME_APPLY,
+            Self::WallpaperSet { .. } => &WALLPAPER_SET,
             Self::LogList => &LOG_LIST,
             Self::LogRead { .. } => &LOG_READ,
             Self::LogSearch { .. } => &LOG_SEARCH,
