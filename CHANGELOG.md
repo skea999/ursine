@@ -8,7 +8,7 @@
   `ursinectl`, GUI): the `auth` handshake takes optional `read_only` and
   `client` fields, the daemon keeps both on the RAM-only session, and
   dispatch refuses every mutating action of a read-only session with
-  `forbidden` and a `fix` while reads and `dry_run` previews keep working.
+  `read_only` and a `fix` while reads and `dry_run` previews keep working.
   `ursinectl --read-only` asks for that session, the GUI authenticates as
   `ursine-gui`, and the audit log records the client as `on_behalf_of`
   (#11).
@@ -35,6 +35,11 @@
   searches take 1 to 8 space-separated words (each checked on its own) and
   keep only the packages matching every word, so `visual studio` no longer
   fails with `invalid search query` (#46).
+- **A change on a read-only session answers `read_only`**: the refusal used
+  the `forbidden` code shared with every other refusal, so a client could
+  tell "log in again without `read_only`" from "not allowed at all" only by
+  reading the fix text. `ErrorCode::ReadOnly` (wire name `read_only`) now
+  carries the read-only scope refusal, same exit status as before (#40).
 - **The log list no longer offers files the reader refuses**: `list_logs`
   answered 50 files on a FeralOS install, among them the binary records
   `btmp`, `wtmp` and `lastlog`, and reading one answered `not a text log

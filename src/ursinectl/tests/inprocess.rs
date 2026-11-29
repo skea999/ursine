@@ -78,7 +78,7 @@ async fn read_only_session_reads_but_cannot_mutate() {
     let err = call(&daemon, &token, ModuleId::Config, action)
         .await
         .unwrap_err();
-    assert_eq!(err.code, ErrorCode::Forbidden, "{err:?}");
+    assert_eq!(err.code, ErrorCode::ReadOnly, "{err:?}");
     assert!(
         err.fix
             .as_deref()

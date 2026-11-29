@@ -67,7 +67,7 @@ pub trait Authenticator: Send + Sync {
 5. Auth failure → generic error (no user-exists oracle), audit line, rate-limit tick
 6. A read-only session (`read_only: true`) passes dispatch's token check and
    then refuses every mutating action (`Action::is_mutating()`) with code
-   `forbidden` and a `fix` naming the scope. The refusal is audited like any
+   `read_only` and a `fix` naming the scope. The refusal is audited like any
    other failed action. Reads, `dry_run` previews and a read-write session are
    untouched.
 

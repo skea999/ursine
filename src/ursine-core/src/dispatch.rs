@@ -503,7 +503,7 @@ impl Daemon {
         // available to a read-only credential.
         let scope_error = (read_only && action.is_mutating()).then(|| {
             ApiError::new(
-                ErrorCode::Forbidden,
+                ErrorCode::ReadOnly,
                 "a read-only credential cannot run a mutating action",
             )
             .with_fix("this credential is read-only; authenticate again without read_only")
@@ -791,7 +791,7 @@ mod tests {
         let call = call_request(token, ModuleId::Config, Action::Init);
         match d.handle(call, &peer()).await.body {
             ResponseBody::Err { error } => {
-                assert_eq!(error.code, ErrorCode::Forbidden);
+                assert_eq!(error.code, ErrorCode::ReadOnly);
                 assert!(
                     error
                         .fix
@@ -806,8 +806,56 @@ mod tests {
         // client the session authenticated with.
         let audit = std::fs::read_to_string(d.audit.path()).unwrap();
         let last: serde_json::Value = serde_json::from_str(audit.lines().last().unwrap()).unwrap();
-        assert_eq!(last["outcome"]["code"], "forbidden");
+        assert_eq!(last["outcome"]["code"], "read_only");
         assert_eq!(last["on_behalf_of"], "ursinectl");
+    }
+
+    #[tokio::test]
+    async fn read_only_session_passes_a_dry_run_preview() {
+        let (_clock, d) = daemon(&tmp_dir("read-only-preview"));
+        let token = scoped_token(&d, true, Some("ursinectl")).await;
+        let preview = Action::RemoveRegex {
+            pattern: "^never-matches$".into(),
+            dry_run: true,
+        };
+        match d
+            .handle(call_request(token, ModuleId::PackagesNix, preview), &peer())
+            .await
+            .body
+        {
+            ResponseBody::Err { error } => assert_ne!(
+                error.code,
+                ErrorCode::ReadOnly,
+                "a dry run changes nothing, so the scope gate must let it through"
+            ),
+            ResponseBody::Ok { .. } => {}
+            other @ ResponseBody::AuthOk { .. } => panic!("want an outcome, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn wheel_refusal_at_the_handshake_stays_forbidden() {
+        struct NoWheelAuth;
+        impl Authenticator for NoWheelAuth {
+            fn authenticate(
+                &self,
+                _peer: &PeerInfo,
+                user: &str,
+                _password: &str,
+            ) -> Result<Principal, AuthError> {
+                Ok(Principal::local(user, Vec::new()))
+            }
+        }
+        let (_clock, mut d) = daemon(&tmp_dir("no-wheel"));
+        d.auth = Arc::new(NoWheelAuth);
+        match d
+            .handle(scoped_auth_request(1, true, None), &peer())
+            .await
+            .body
+        {
+            ResponseBody::Err { error } => assert_eq!(error.code, ErrorCode::Forbidden),
+            other => panic!("want forbidden, got {other:?}"),
+        }
     }
 
     #[tokio::test]

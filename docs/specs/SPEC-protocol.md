@@ -125,10 +125,12 @@ audit log.
 
 | Field | Direction | Type | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `read_only` | request | bool | `false` | Ask for a read-only credential. Dispatch refuses every mutating request of that session (`Action::is_mutating()`: the request-level effect, so a `dry_run` preview or a plain read still works) with code `forbidden` and a `fix` naming the scope. |
+| `read_only` | request | bool | `false` | Ask for a read-only credential. Dispatch refuses every mutating request of that session (`Action::is_mutating()`: the request-level effect, so a `dry_run` preview or a plain read still works) with code `read_only` and a `fix` naming the scope. |
 | `client` | request | string, optional | absent | Frontend name: 1–64 bytes from `[A-Za-z0-9_.-]`. Copied into the audit log as `on_behalf_of`; never used for authorization. A malformed value is `invalid` with a `fix`, answered before any credential work. |
 | `read_only` | `auth_ok` | bool | `false` | The scope the daemon granted, fixed for the life of the token. |
 | `client` | `auth_ok` | string, optional | absent | Echo of the accepted client id, so a client can confirm the name the audit log will show. |
+
+The `read_only` code is its own wire name, not a reuse of `forbidden`, so a client tells "log in again without `read_only`" apart from "not allowed at all" without reading the prose. It does not move `PROTOCOL_VERSION`: only a session that asked for `read_only` can receive it, and no released client can ask, because read-only sessions were added after v0.49.0 (unreleased, see CHANGELOG `[Unreleased]`). A client from before this code existed never sees it. Clients that match on codes must treat an unknown code as a generic refusal.
 
 The scope belongs to the session, not to the token payload: `SessionToken`
 stays an opaque string, nothing is written to disk, and neither the shadow

@@ -12,6 +12,9 @@ pub enum ErrorCode {
     Unauthorized,
     /// Authenticated but not allowed (e.g. not in wheel).
     Forbidden,
+    /// The session's credential is read-only and the action changes state; log in
+    /// again without `read_only` to run it.
+    ReadOnly,
     /// Too many failed login attempts.
     RateLimited,
     /// Capability missing on this machine (config `auto`, backend absent).
@@ -37,6 +40,7 @@ impl ErrorCode {
             Self::NotImplemented => "not_implemented",
             Self::Unauthorized => "unauthorized",
             Self::Forbidden => "forbidden",
+            Self::ReadOnly => "read_only",
             Self::RateLimited => "rate_limited",
             Self::Unavailable => "unavailable",
             Self::Invalid => "invalid",
@@ -131,6 +135,7 @@ mod tests {
             ErrorCode::NotImplemented,
             ErrorCode::Unauthorized,
             ErrorCode::Forbidden,
+            ErrorCode::ReadOnly,
             ErrorCode::RateLimited,
             ErrorCode::Unavailable,
             ErrorCode::Invalid,
@@ -141,6 +146,15 @@ mod tests {
             let wire = serde_json::to_value(code).unwrap();
             assert_eq!(wire, code.as_str(), "{code:?}");
         }
+    }
+
+    #[test]
+    fn read_only_refusal_has_its_own_wire_code() {
+        let json = serde_json::to_string(&ErrorCode::ReadOnly).unwrap();
+        assert_eq!(json, "\"read_only\"");
+        let back: ErrorCode = serde_json::from_str("\"read_only\"").unwrap();
+        assert_eq!(back, ErrorCode::ReadOnly);
+        assert_ne!(ErrorCode::ReadOnly, ErrorCode::Forbidden);
     }
 
     #[test]
