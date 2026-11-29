@@ -122,20 +122,49 @@ pub(crate) fn regex_noop(dry_run: bool, names: &[String]) -> Option<serde_json::
     None
 }
 
-/// Search boxes share one query shape: trimmed, bounded, never option-like,
-/// and limited to characters package ids and descriptions use.
-pub(crate) fn validate_search_query<'a>(query: &'a str, label: &str) -> Result<&'a str, ApiError> {
+/// Most words one search box may carry. A search is a few package-name words,
+/// not a sentence, so a longer query is refused rather than sent to the tool.
+const MAX_SEARCH_WORDS: usize = 8;
+
+/// Split a search box into words, or refuse it. The whole query is trimmed
+/// and bounded, it holds 1 to [`MAX_SEARCH_WORDS`] words separated by ASCII
+/// whitespace, and every word must pass `word_ok`. Each word is a separate
+/// argument downstream, never joined back into one string.
+pub(crate) fn split_search_words(query: &str, word_ok: fn(&str) -> bool) -> Option<Vec<&str>> {
     let query = query.trim();
-    if query.is_empty()
-        || query.len() > 128
-        || query.starts_with('-')
-        || !query
+    let words: Vec<&str> = query.split_ascii_whitespace().collect();
+    let counted = (1..=MAX_SEARCH_WORDS).contains(&words.len());
+    (query.len() <= 128 && counted && words.iter().all(|word| word_ok(word))).then_some(words)
+}
+
+/// One word of an apk or Flatpak search: never option-like, and limited to
+/// the characters package ids and descriptions use.
+fn plain_search_word(word: &str) -> bool {
+    !word.starts_with('-')
+        && word
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
-    {
-        return Err(ApiError::invalid(format!("invalid {label} search query")));
-    }
-    Ok(query)
+}
+
+/// Search boxes of apk and Flatpak share one query shape, see [`split_search_words`].
+pub(crate) fn validate_search_query<'a>(
+    query: &'a str,
+    label: &str,
+) -> Result<Vec<&'a str>, ApiError> {
+    split_search_words(query, plain_search_word)
+        .ok_or_else(|| ApiError::invalid(format!("invalid {label} search query")))
+}
+
+/// Narrow a search to the rows that match every word: each word must occur,
+/// ignoring ASCII case, in at least one of the row's fields. The tools only
+/// OR their patterns (apk) or take one text (Flatpak), so this is the AND.
+pub(crate) fn matches_all_words(words: &[&str], fields: &[&str]) -> bool {
+    words.iter().all(|word| {
+        let word = word.to_ascii_lowercase();
+        fields
+            .iter()
+            .any(|field| field.to_ascii_lowercase().contains(&word))
+    })
 }
 
 pub(crate) fn validate_regex(pattern: &str) -> Result<(), ApiError> {
@@ -178,21 +207,29 @@ pub(crate) fn validate_regex(pattern: &str) -> Result<(), ApiError> {
     }
 }
 
-/// Validate a search query (nix search takes a regex; keep it conservative).
-/// A query with no ASCII alphanumeric character is rejected: `nix search`
+/// One word of a nix search (nix search takes regexes; keep it conservative).
+/// A word with no ASCII alphanumeric character is refused: `nix search`
 /// treats `.` as a regex matching everything.
-pub(super) fn validate_query(q: &str) -> Result<(), ApiError> {
-    if q.starts_with('-')
-        || q.is_empty()
-        || q.len() > 128
-        || !q
+fn nix_search_word(word: &str) -> bool {
+    !word.starts_with('-')
+        && word
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-' | '#'))
-        || !q.chars().any(|c| c.is_ascii_alphanumeric())
-    {
-        return Err(ApiError::invalid("invalid search query"));
-    }
-    Ok(())
+        && word.chars().any(|c| c.is_ascii_alphanumeric())
+}
+
+/// Validate a nix search query and return its words, see [`split_search_words`].
+pub(super) fn validate_query(q: &str) -> Result<Vec<&str>, ApiError> {
+    split_search_words(q, nix_search_word).ok_or_else(|| ApiError::invalid("invalid search query"))
+}
+
+/// The argv pairs of `nix search`: the installable, then one argument per
+/// word (nix ANDs the regexes), then `--json`.
+pub(super) fn search_argv<'a>(flake: &'a str, words: &[&'a str]) -> Vec<(&'a str, &'a str)> {
+    let mut args = vec![("search", ""), (flake, "")];
+    args.extend(words.iter().map(|word| (*word, "")));
+    args.push(("--json", ""));
+    args
 }
 
 /// Validate the target user: must exist AND be a normal user (uid >= 1000).
@@ -1484,8 +1521,67 @@ mod tests {
     fn rejects_bad_queries() {
         assert!(validate_query("hello").is_ok());
         assert!(validate_query("python3.12").is_ok());
-        assert!(validate_query("hello world").is_err());
         assert!(validate_query("a;b").is_err());
+    }
+
+    #[test]
+    fn several_search_words_stay_separate_words() {
+        assert_eq!(
+            validate_query("visual studio").unwrap(),
+            ["visual", "studio"]
+        );
+        assert_eq!(
+            validate_search_query("  visual   studio ", "apk").unwrap(),
+            ["visual", "studio"]
+        );
+    }
+
+    #[test]
+    fn search_refuses_more_than_eight_words() {
+        let eight = ["a"; 8].join(" ");
+        let nine = ["a"; 9].join(" ");
+        assert!(validate_query(&eight).is_ok());
+        assert!(validate_query(&nine).is_err());
+        assert!(validate_search_query(&nine, "apk").is_err());
+        assert!(validate_search_query(&nine, "flatpak").is_err());
+    }
+
+    #[test]
+    fn search_refuses_an_option_like_word_anywhere() {
+        assert!(validate_query("visual -x").is_err());
+        assert!(validate_search_query("visual -x", "apk").is_err());
+        assert!(validate_search_query("-x visual", "flatpak").is_err());
+    }
+
+    #[test]
+    fn search_refuses_blank_and_overlong_queries() {
+        for query in ["", "   ", "\t"] {
+            assert!(validate_query(query).is_err(), "{query:?} must be refused");
+            assert!(validate_search_query(query, "apk").is_err());
+        }
+        assert!(validate_query(&"a".repeat(129)).is_err());
+        assert!(validate_search_query(&"a".repeat(129), "apk").is_err());
+    }
+
+    #[test]
+    fn search_argv_puts_each_word_after_the_installable() {
+        assert_eq!(
+            search_argv("nixpkgs", &["visual", "studio"]),
+            [
+                ("search", ""),
+                ("nixpkgs", ""),
+                ("visual", ""),
+                ("studio", ""),
+                ("--json", ""),
+            ]
+        );
+    }
+
+    #[test]
+    fn every_search_word_must_match_one_field_ignoring_case() {
+        let fields = ["org.example.Code", "Visual Studio", "an editor"];
+        assert!(matches_all_words(&["VISUAL", "editor"], &fields));
+        assert!(!matches_all_words(&["visual", "nothing"], &fields));
     }
 
     #[test]

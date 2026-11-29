@@ -150,7 +150,10 @@ registry defaults are never listed — they have no file to edit. A channel
 fills a name the registry does not define, so a FeralOS install shows its
 pinned `nixpkgs` once. `search repo=…` runs against any registry flake and
 returns bare installables prefixed with that flake, so Install resolves
-against the searched repository; `repo` defaults to `nixpkgs`.
+against the searched repository; `repo` defaults to `nixpkgs`. The query
+takes 1 to 8 words separated by spaces (`query="visual studio"`); nix keeps
+only the packages matching every word, and a word starting with `-` is
+refused.
 `remove_nix_repository` is destructive (`--yes`): `source=registry` (default)
 runs `nix registry remove` for the user, or edits the system registry file
 for `system=true`; `source=channel` runs `nix-channel --remove`. A user-scope
@@ -164,6 +167,10 @@ call may only target the caller's own account.
 `install_apk package=…`,
 `preview_apk_install package=…`, `remove_apk package=…`, `upgrade_apk`,
 `list_apk_updates [refresh=true]`, `upgrade_apk_package package=…`
+
+`search_apk query=…` takes 1 to 8 words separated by spaces
+(`query="visual studio"`); each word is checked on its own, and only the
+packages whose name holds every word are listed.
 
 `list_apk_updates` answers from the cached index by default: it writes
 nothing and needs no network, so a client may poll it. `refresh=true`
@@ -190,6 +197,10 @@ destructive (`--yes`).
 `remove_flatpak app_id=… [system=true]`, `update_flatpak [system=true]`,
 `update_flatpak_app app_id=… [system=true]`,
 `remove_flatpak_orphans [system=true]`,
+
+`search_flatpak query=…` takes 1 to 8 words separated by spaces, with the
+same word rule as `search_apk`; only the applications where every word
+occurs in the app id, name or description are listed.
 
 `add_flatpak_remote` registers a location on the selected installation
 (errors when the name exists); `remove_flatpak_remote` is destructive

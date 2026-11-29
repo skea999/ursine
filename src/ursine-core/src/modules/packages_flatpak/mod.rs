@@ -362,16 +362,35 @@ async fn remotes(system: Option<bool>, user: &str) -> Result<Vec<FlatpakRemote>,
 }
 
 async fn search(query: &str, system: bool, user: &str) -> Result<Vec<FlatpakPackage>, ApiError> {
-    let query = exec::validate_search_query(query, "flatpak")?;
+    let words = exec::validate_search_query(query, "flatpak")?;
+    let Some(first) = words.first() else {
+        return Err(ApiError::invalid("invalid flatpak search query"));
+    };
     let scope = scope(system);
+    // flatpak search takes one text argument: the first word goes to it, and
+    // keep_all_words narrows the rows to those holding every word.
     let args = [
         "search",
         "--columns=application,name,version,description",
         scope,
-        query,
+        first,
     ];
     let output = run(system, user, &args).await?;
-    Ok(parse_search(&output, system))
+    Ok(keep_all_words(parse_search(&output, system), &words))
+}
+
+/// Narrow Flatpak search rows to those where every word occurs in the app
+/// id, the name or the description.
+fn keep_all_words(rows: Vec<FlatpakPackage>, words: &[&str]) -> Vec<FlatpakPackage> {
+    rows.into_iter()
+        .filter(|row| {
+            let description = row.description.as_deref().unwrap_or("");
+            exec::matches_all_words(
+                words,
+                &[row.app_id.as_str(), row.name.as_str(), description],
+            )
+        })
+        .collect()
 }
 
 /// Parse tab rows in [`LIST_COLUMNS`] order (shared by list and updates).
@@ -791,6 +810,17 @@ mod tests {
             .join("\n");
         let rows = parse_search(&output, false);
         assert_eq!(rows.len(), 301);
+    }
+
+    #[test]
+    fn flatpak_search_keeps_only_rows_holding_every_word() {
+        let output = "org.example.Code\tCode\t1\tan editor\n\
+                      org.example.Visual\tVisual Studio\t1\tthe studio tool\n";
+        let rows = keep_all_words(parse_search(output, false), &["visual", "studio"]);
+        let ids: Vec<&str> = rows.iter().map(|row| row.app_id.as_str()).collect();
+        assert_eq!(ids, ["org.example.Visual"]);
+        let rows = keep_all_words(parse_search(output, false), &["code", "editor"]);
+        assert_eq!(rows.len(), 1);
     }
 
     #[test]

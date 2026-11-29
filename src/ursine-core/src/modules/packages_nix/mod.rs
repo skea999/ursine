@@ -1102,7 +1102,7 @@ pub async fn handle(action: &Action, ctx: &ModuleCtx<'_>) -> Result<serde_json::
             // bound a client has: a cold Nix cache makes `nix search` download
             // and evaluate the whole flake, which takes minutes (see the
             // *Search cost* note in `docs/specs/SPEC-packages-nix.md`).
-            exec::validate_query(query)?;
+            let words = exec::validate_query(query)?;
             let flake = match repo {
                 Some(repo) => {
                     validate_repo_name(repo)?;
@@ -1112,12 +1112,7 @@ pub async fn handle(action: &Action, ctx: &ModuleCtx<'_>) -> Result<serde_json::
             };
             let out = exec::run_as_user_json(
                 user,
-                &[
-                    ("search", ""),
-                    (flake.as_str(), ""),
-                    (query, ""),
-                    ("--json", ""),
-                ],
+                &exec::search_argv(flake.as_str(), &words),
                 SEARCH_TIMEOUT,
             )
             .await?;

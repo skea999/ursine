@@ -613,8 +613,17 @@ fn parse_updates(output: &str) -> Vec<ApkUpdate> {
 }
 
 async fn search(query: &str) -> Result<Vec<ApkPackage>, ApiError> {
-    let query = exec::validate_search_query(query, "apk")?;
-    let output = run(&["search", "-v", query]).await?;
+    let words = exec::validate_search_query(query, "apk")?;
+    // apk search ORs its patterns, so every word goes to it and parse_search
+    // keeps only the names that hold all of them.
+    let mut args = vec!["search", "-v"];
+    args.extend(words.iter().copied());
+    let output = run(&args).await?;
+    Ok(parse_search(&output, &words))
+}
+
+/// Rows of `apk search -v` that hold every word in their package name.
+fn parse_search(output: &str, words: &[&str]) -> Vec<ApkPackage> {
     let mut rows = Vec::new();
     for line in output.lines().filter(|line| !line.is_empty()) {
         let (id, description) = line
@@ -623,6 +632,9 @@ async fn search(query: &str) -> Result<Vec<ApkPackage>, ApiError> {
                 (id, Some(description.to_string()))
             });
         let (name, version) = split_id(id);
+        if !exec::matches_all_words(words, &[&name]) {
+            continue;
+        }
         rows.push(ApkPackage {
             id: id.to_string(),
             name,
@@ -633,7 +645,7 @@ async fn search(query: &str) -> Result<Vec<ApkPackage>, ApiError> {
             origin_label: None,
         });
     }
-    Ok(rows)
+    rows
 }
 
 /// Both regex actions pass the matched names to one job: a dry run answers
@@ -725,6 +737,17 @@ async fn run(args: &[&str]) -> Result<String, ApiError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apk_search_keeps_only_names_holding_every_word() {
+        let output = "visual-studio-code-1.0-r0 - the editor\n\
+                      visual-box-2.0-r0 - a box\n\
+                      code-tools-1-r0\n";
+        let rows = parse_search(output, &["visual", "CODE"]);
+        let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+        assert_eq!(names, ["visual-studio-code"]);
+        assert_eq!(rows[0].description.as_deref(), Some("the editor"));
+    }
 
     #[test]
     fn origin_label_shows_repo_path_and_mask() {

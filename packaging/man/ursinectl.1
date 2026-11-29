@@ -152,7 +152,8 @@ list_nix_updates (on-demand lock-compare update check),
 diff_closures, store_gc, prune_generations, list_nix_repositories,
 add_nix_repository, remove_nix_repository.
 search takes repo= (default nixpkgs) to run against any registry
-flake. list_nix_repositories shows the configured repositories of one
+flake, and query= takes 1 to 8 space-separated words (nix keeps the packages
+matching all of them). list_nix_repositories shows the configured repositories of one
 scope: system=true selects the system /etc/nix/registry.json plus
 root's channels, the default the target user's. Builtin registry
 defaults are never listed. remove_nix_repository is destructive and
@@ -164,6 +165,8 @@ list_apk, search_apk, list_apk_repositories,
 add_apk_repository, remove_apk_repository, install_apk,
 preview_apk_install, remove_apk, upgrade_apk, list_apk_updates,
 upgrade_apk_package, apk_remove_regex, apk_upgrade_regex.
+search_apk query= takes 1 to 8 space-separated words and keeps the packages
+whose name holds all of them.
 The regex actions match installed names daemon-side (the apk CLI has
 none): dry_run previews would_change, the apply runs one job over the
 matched set and requires --yes.
@@ -179,6 +182,9 @@ update_flatpak_app, remove_flatpak_orphans, add_flatpak_remote,
 remove_flatpak_remote,
 flatpak_remove_regex, flatpak_upgrade_regex (daemon-side match over
 app ids/names; dry_run preview, one job on apply, --yes required).
+search_flatpak query= takes 1 to 8 space-separated words (the same rule as
+search_apk) and keeps the applications where every word occurs in the app id,
+name or description.
 add_flatpak_remote registers a remote URL on the selected installation;
 remove_flatpak_remote is destructive and requires --yes.
 install_flatpak accepts an optional remote (default flathub);

@@ -10,7 +10,7 @@ center as the Nix store. Both backends are capability-gated and audited.
 | Action | Backend |
 |---|---|
 | `list_apk` | `apk info -v` + `apk info` (name/version pairing) + `/lib/apk/db/installed` (`T:` descriptions) + ONE `apk policy <names…>` (origin URL) + repositories list = `/etc/apk/repositories` **plus every file in `/etc/apk/repositories.d/`** (mask tag; row `label` built daemon-side) → `description` / `origin` / `origin_label` |
-| `search_apk` | `apk search -v <query>` |
+| `search_apk` | `apk search -v <word…>`: the query is 1 to 8 words separated by spaces, each word a separate argument; `apk search` ORs them, so the daemon keeps only the rows whose package name holds every word (case-insensitive). A word starting with `-` or with characters outside `[A-Za-z0-9._+-]` is `invalid` |
 | `list_apk_repositories` | parse `/etc/apk/repositories` PLUS every regular file in `/etc/apk/repositories.d/` (`[@tag] url`); the row `label` is built daemon-side (`@tag`, else the path identity) |
 | `add_apk_repository` | upsert the line + `apk update` (atomic write + backup) |
 | `remove_apk_repository` | drop the line + `apk update` (atomic write + backup) |
@@ -29,7 +29,7 @@ center as the Nix store. Both backends are capability-gated and audited.
 - Both remote mutations rotate the installation's `repo/config` first
   (uniform slots); `apk add`/`del` rotate `/etc/apk/world` first.
 | `list_flatpak_updates` | `flatpak remote-ls <scope> --app/--runtime --updates --columns=…` |
-| `search_flatpak` | `flatpak search --columns=... --system/--user <query>` |
+| `search_flatpak` | `flatpak search --columns=... --system/--user <first word>`: the query is 1 to 8 words (same word rule as `search_apk`); the daemon keeps only the rows where every word occurs in the app id, name or description (case-insensitive) |
 | `install_flatpak` | `flatpak install -y --noninteractive <scope> <remote> <app>` (remote default `flathub`, validated) |
 | `get_flatpak_info` | `flatpak remote-info <scope> <remote> <app>` (name, version, sizes) |
 | `remove_flatpak` | `flatpak uninstall -y --noninteractive <scope> <app>` |

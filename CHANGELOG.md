@@ -31,6 +31,10 @@
   `ursinectl system list_timezones`, and `set_timezone` refuses a zone file
   that does not start with the compiled zone magic `TZif` (#38).
 
+- **Package searches accept several words**: the apk, Flatpak and Nix
+  searches take 1 to 8 space-separated words (each checked on its own) and
+  keep only the packages matching every word, so `visual studio` no longer
+  fails with `invalid search query` (#46).
 - **The log list no longer offers files the reader refuses**: `list_logs`
   answered 50 files on a FeralOS install, among them the binary records
   `btmp`, `wtmp` and `lastlog`, and reading one answered `not a text log
