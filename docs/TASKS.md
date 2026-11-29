@@ -35,6 +35,19 @@
 - [x] #17 btrbk init layout detection + subvolume probe
 - [x] #18 prune preview on a missing profile
 
+## Open GitHub issues — fixed in 0.50.0 (2026-11-29)
+
+- [x] #38 time zone fix text names a command that exists
+- [x] #39 the catalogue publishes `writes_when` for `list_apk_updates`
+- [x] #40 a change on a read-only session answers `read_only`
+- [x] #41 main carries a `-dev` version; the release commit drops it
+- [x] #42 `list_apk_updates` answers the age of the package index
+- [x] #43 `system_identity` and `list_timezones` read the host name and zones
+- [x] #44 a saved Wi-Fi profile names the network it joins
+- [x] #45 `wallpaper_set` sets the desktop wallpaper through wayle
+- [x] #46 package searches accept several words
+- [x] #47 a failed package job carries a typed reason
+
 ## Current Sprint
 
 ### Remaining plan — source `docs/planning/features-v1-v2.md`
