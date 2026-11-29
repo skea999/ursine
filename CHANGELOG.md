@@ -49,6 +49,12 @@
 
 ### Changed
 
+- **The workspace version marks main as a development build**: `Cargo.toml`
+  now reads `0.50.0-dev`, so a daemon or CLI built from main no longer
+  reports the released `0.49.0`; the release commit drops `-dev` and the
+  next commit on main moves to the next `-dev` version, as documented in
+  `docs/architecture/overview.md` (#41).
+
 - **`search_nix` states what the first search costs**: the action doc and
   `docs/specs/SPEC-packages-nix.md` now say the call is synchronous, that a
   cold Nix cache makes the first search download and evaluate the flake

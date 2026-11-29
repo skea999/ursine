@@ -119,6 +119,7 @@ GitHub CI (`.github/workflows/ci.yml`) — **everything in containers, no toolch
 - Patch releases (`0.X.Y`) only for an explicitly requested corrective release.
 - Major releases are made only when the workflow marks them explicitly.
 - Every release is an annotated tag (`vX.Y.Z`); CI requires the tag to match `Cargo.toml`.
+- Between releases, `Cargo.toml` carries the next version with a `-dev` suffix (for example `0.50.0-dev` after `0.49.0`), so a daemon or CLI built from main never reports the released version. The release commit sets `X.Y.Z` (no suffix) and is tagged `vX.Y.Z`; the next commit on main moves to the next `-dev` version. The version gate in CI compares the tag with the `Cargo.toml` version, so the suffix must be gone on the tagged commit.
 
 ## Module inventory (v1)
 
