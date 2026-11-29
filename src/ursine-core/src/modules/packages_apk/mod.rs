@@ -111,7 +111,11 @@ pub async fn handle(action: &Action, ctx: &ModuleCtx<'_>) -> Result<serde_json::
             // cache the last refresh (or repository change) left behind —
             // the automatic check stays read-only, the explicit "Check for
             // updates" button passes `refresh = true`.
-            Ok(json!({"updates": updates(*refresh).await?}))
+            let updates = updates(*refresh).await?;
+            // Read after the optional refresh, so a refreshing call reports
+            // the time of the index it just fetched.
+            let index = newest_index_millis(Path::new(APK_CACHE_DIR));
+            Ok(json!({"updates": updates, "index_refreshed_millis": index}))
         }
         _ => Err(ApiError::invalid(
             "action is not valid for module packages_apk",
@@ -162,6 +166,8 @@ const REPOSITORIES_PATH: &str = "/etc/apk/repositories";
 /// Fragment files (`FeralOS` splits repository definitions here); they
 /// join the LIST and can hold lines that Remove rewrites in place.
 const REPOSITORIES_DIR: &str = "/etc/apk/repositories.d";
+/// Where `apk update` keeps the fetched repository indexes.
+const APK_CACHE_DIR: &str = "/var/cache/apk";
 
 fn repositories_path() -> &'static str {
     REPOSITORIES_PATH
@@ -533,6 +539,26 @@ async fn updates(refresh: bool) -> Result<Vec<ApkUpdate>, ApiError> {
     Ok(parse_updates(&output))
 }
 
+/// Modification time, in Unix epoch milliseconds, of the newest package index
+/// apk has fetched into `dir`. apk keeps each repository index as
+/// `APKINDEX.<hash>.tar.gz`; other files are not indexes and are ignored.
+/// `None` when the directory is missing or holds no index, so a client can
+/// say "never fetched" rather than show a fake date.
+fn newest_index_millis(dir: &Path) -> Option<u64> {
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with("APKINDEX.") && name.ends_with(".tar.gz")
+        })
+        .filter_map(|entry| entry.metadata().ok()?.modified().ok())
+        .max()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .and_then(|age| u64::try_from(age.as_millis()).ok())
+}
+
 /// The argv of one update check, in order: the index refresh only when the
 /// caller asked for it, then the installed-versus-index diff.
 ///
@@ -736,6 +762,7 @@ async fn run(args: &[&str]) -> Result<String, ApiError> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::disallowed_methods)] // tests use the host temp dir
     use super::*;
 
     #[test]
@@ -810,6 +837,45 @@ mod tests {
         // The shared validator rejects unsafe patterns before compiling.
         assert!(matching_names("bad'quote", packages).is_err());
         assert!(matching_names("bad;rm", vec![package("x")]).is_err());
+    }
+
+    fn index_fixture(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("ursine-apk-index-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn touch_at(path: &Path, epoch_secs: u64) {
+        let file = std::fs::File::create(path).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(epoch_secs))
+            .unwrap();
+    }
+
+    #[test]
+    fn index_time_is_the_newest_index_file_in_millis() {
+        let dir = index_fixture("newest");
+        touch_at(&dir.join("APKINDEX.aaaa.tar.gz"), 1_000);
+        touch_at(&dir.join("APKINDEX.bbbb.tar.gz"), 2_000);
+        // Not an index file: its later time must not count.
+        touch_at(&dir.join("notes.txt"), 9_000);
+        assert_eq!(newest_index_millis(&dir), Some(2_000_000));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn index_time_is_none_without_index_files() {
+        let dir = index_fixture("none");
+        touch_at(&dir.join("other.tar.gz"), 5_000);
+        assert_eq!(newest_index_millis(&dir), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn index_time_is_none_for_a_missing_cache_directory() {
+        let missing = Path::new("/nonexistent-ursine-apk-cache");
+        assert_eq!(newest_index_millis(missing), None);
     }
 
     #[test]

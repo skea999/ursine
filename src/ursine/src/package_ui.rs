@@ -84,6 +84,8 @@ pub struct UpgradeVm<'a> {
     pub manager: String,
     pub auto: bool,
     pub number: Element<'a, Message>,
+    /// Age of the apk package index (apk only; `None` for the other managers).
+    pub index_note: Option<String>,
     pub refresh: Message,
     pub refresh_armed: bool,
 }
@@ -419,21 +421,26 @@ fn update_control_items(
     auto: bool,
     on_toggle: impl Fn(bool) -> Message + 'static,
     number: Element<'_, Message>,
+    index_note: Option<String>,
     refresh_message: Message,
     refresh_armed: bool,
 ) -> Vec<Element<'_, Message>> {
     let refresh: Element<'_, Message> = button::text("Check for updates")
         .on_press_maybe(refresh_armed.then_some(refresh_message))
         .into();
-    vec![
+    let mut items: Vec<Element<'_, Message>> = vec![
         settings::item(
             "Check updates automatically",
             toggler(auto).on_toggle(on_toggle),
         )
         .into(),
         settings::item("Packages to update", number).into(),
-        settings::item("Refresh", refresh).into(),
-    ]
+    ];
+    if let Some(note) = index_note {
+        items.push(settings::item("Package index", text(note)).into());
+    }
+    items.push(settings::item("Refresh", refresh).into());
+    items
 }
 
 /// One repository/remote/registry entry in the apk style: the title is
@@ -573,6 +580,7 @@ fn upgrade_section(vm: UpgradeVm<'_>) -> Element<'_, Message> {
         manager,
         auto,
         number,
+        index_note,
         refresh,
         refresh_armed,
     } = vm;
@@ -587,6 +595,7 @@ fn upgrade_section(vm: UpgradeVm<'_>) -> Element<'_, Message> {
         auto,
         move |value| Message::UpdateAutoChanged(manager.clone(), value),
         number,
+        index_note,
         refresh,
         refresh_armed,
     ) {
@@ -765,6 +774,7 @@ mod tests {
                 manager: kind.to_string(),
                 auto: false,
                 number: text("—").into(),
+                index_note: None,
                 refresh: Message::NixUpdatesRequested,
                 refresh_armed: true,
             },

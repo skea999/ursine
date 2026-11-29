@@ -1676,7 +1676,7 @@ pub async fn apk_repositories(
 /// that is what an automatic or timed check sends. `refresh = true` runs
 /// `apk update` first, which rewrites the index cache — the explicit
 /// "Check for updates" control sends it.
-pub async fn apk_updates(token: SessionToken, refresh: bool) -> Result<Vec<ApkUpdate>, ApiError> {
+pub async fn apk_updates(token: SessionToken, refresh: bool) -> Result<ApkUpdateCheck, ApiError> {
     let value = call_with_timeout(
         token,
         ModuleId::PackagesApk,
@@ -1689,8 +1689,25 @@ pub async fn apk_updates(token: SessionToken, refresh: bool) -> Result<Vec<ApkUp
         .get("updates")
         .cloned()
         .ok_or_else(|| ApiError::internal("daemon apk updates response has no updates"))?;
-    serde_json::from_value(updates)
-        .map_err(|e| ApiError::internal(format!("cannot read apk updates: {e}")))
+    let updates = serde_json::from_value(updates)
+        .map_err(|e| ApiError::internal(format!("cannot read apk updates: {e}")))?;
+    // Absent or null means the daemon has no index on disk ("never fetched").
+    let index_refreshed_millis = value
+        .get("index_refreshed_millis")
+        .and_then(serde_json::Value::as_u64);
+    Ok(ApkUpdateCheck {
+        updates,
+        index_refreshed_millis,
+    })
+}
+
+/// The apk update answer: the installed-versus-index diff plus the time the
+/// package index was last fetched (Unix epoch milliseconds, `None` when no
+/// index has ever been fetched).
+#[derive(Debug, Clone)]
+pub struct ApkUpdateCheck {
+    pub updates: Vec<ApkUpdate>,
+    pub index_refreshed_millis: Option<u64>,
 }
 
 pub async fn apk_preview(token: SessionToken, package: String) -> Result<String, ApiError> {

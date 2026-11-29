@@ -18,7 +18,7 @@ center as the Nix store. Both backends are capability-gated and audited.
 | `remove_apk` | `apk del <package>` |
 | `upgrade_apk` | `apk upgrade` (progress via job log) |
 | `upgrade_apk_package` | `apk info -e <package>` first: absent answers `not_found` with a `fix`; installed runs `apk upgrade <package>` (never `apk add`, which re-solves the world file and can drop packages it does not name) |
-| `list_apk_updates` | `apk version -l <` → `ApkUpdate[]`; runs `apk update` FIRST only when `refresh=true` (that request rewrites the index cache and is mutating, the default read answers from the cache) |
+| `list_apk_updates` | `apk version -l <` → `ApkUpdate[]`; runs `apk update` FIRST only when `refresh=true` (that request rewrites the index cache and is mutating, the default read answers from the cache). The answer is `{updates, index_refreshed_millis}`: the modification time, in Unix epoch milliseconds, of the newest `APKINDEX.*.tar.gz` in `/var/cache/apk` (`null` when none exists), read after the optional refresh |
 | `apk_remove_regex` | match installed names against the regex daemon-side (the apk CLI has none) → dry-run returns `{dry_run, would_change}`, apply runs one `apk del <names…>` job (destructive in the CLI) |
 | `apk_upgrade_regex` | same match → one `apk upgrade <names…>` job |
 | `list_flatpak` | `flatpak list --columns=application,name,version,branch,origin,description --system/--user` → `{packages}`; the action is read-only and never runs `flatpak uninstall` (flatpak 1.18.4 has no report-only `uninstall` option, so the unused-runtime count is gone; `remove_flatpak_orphans` removes them) |

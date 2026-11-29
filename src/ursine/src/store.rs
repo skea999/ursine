@@ -781,6 +781,7 @@ impl StoreState {
             manager: "nix".to_string(),
             auto: updates_auto,
             number,
+            index_note: None,
             refresh: Message::NixUpdatesRequested,
             refresh_armed: enabled && !self.updates_checking,
         };

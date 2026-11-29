@@ -3,7 +3,7 @@
 use cosmic::iced::Length;
 use cosmic::{Element, Task};
 use ursine_api::{
-    validate_installable, Action, ApiError, ApkPackage, ApkUpdate, ApparmorCheck, ApparmorOutput,
+    validate_installable, Action, ApiError, ApkPackage, ApparmorCheck, ApparmorOutput,
     ApparmorProfileFile, ApparmorView, BoosterConfig, BoosterRegenerateReport, Capability,
     CapabilityReport, CrontabView, ErrorCode, FlatpakInfo, FlatpakPackage, JobOutput, JobStatus,
     LogChunk, LogCursor, LogFile, LogSearchResult, ModuleId, SessionToken, ThemeApplyReport,
@@ -355,7 +355,7 @@ pub enum Message {
     PackageRemoveConfirmed,
     PackageRemoveCancelled,
     PackageApkLoaded(u64, Result<Vec<ApkPackage>, ApiError>),
-    PackageApkUpdatesLoaded(u64, u64, Result<Vec<ApkUpdate>, ApiError>),
+    PackageApkUpdatesLoaded(u64, u64, Result<client::ApkUpdateCheck, ApiError>),
     PackageApkRepositoriesLoaded(u64, Result<Vec<ursine_api::ApkRepository>, ApiError>),
     PackageApkRepoUrlChanged(String),
     PackageApkRepoTagChanged(String),
@@ -3298,7 +3298,7 @@ impl App {
         &mut self,
         epoch: u64,
         seq: u64,
-        result: Result<Vec<ApkUpdate>, ApiError>,
+        result: Result<client::ApkUpdateCheck, ApiError>,
     ) -> Task<cosmic::Action<Message>> {
         // Wrong generation (tab/scope switch or reload mid-flight): drop.
         if epoch != self.epoch || seq != self.packages.updates_seq {
@@ -3306,8 +3306,8 @@ impl App {
         }
         self.packages.updates_checking = false;
         match result {
-            Ok(updates) => {
-                self.packages.apply_apk_updates(updates);
+            Ok(check) => {
+                self.packages.apply_apk_updates(check);
                 self.packages.updates_checked = true;
             }
             Err(error) => {

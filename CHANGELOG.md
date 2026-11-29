@@ -24,6 +24,11 @@
   [monitor=…]` refuses any path that does not resolve to an image file inside
   the user's home folder, and answers whether the matugen palette reads back
   (#45).
+- **Package index age in the apk update check** (`ursine-core`, GUI,
+  `ursinectl`): `list_apk_updates` also answers `index_refreshed_millis`, the
+  time apk last fetched its package index (`null` when never fetched), and
+  the GUI shows "index fetched N hours ago" beside the "Packages to update"
+  count, so a person can judge whether to press "Check for updates" (#42).
 
 ### Fixed
 

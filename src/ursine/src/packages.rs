@@ -7,6 +7,90 @@ use ursine_api::{
 };
 
 use crate::app::Message;
+use crate::client::ApkUpdateCheck;
+
+/// The age line of the apk package index, in words a person can judge a
+/// refresh by: how long ago apk last fetched the repository indexes.
+/// `None` means no index was ever fetched on this machine.
+pub fn index_note(index_millis: Option<u64>, now_millis: u64) -> String {
+    let Some(fetched) = index_millis else {
+        return "index never fetched".to_string();
+    };
+    // A fetch time after "now" (clock change) counts as just fetched.
+    let age_secs = now_millis.saturating_sub(fetched) / 1000;
+    let (count, unit) = match age_secs {
+        0..=59 => return "index fetched just now".to_string(),
+        60..=3599 => (age_secs / 60, "minute"),
+        3600..=86_399 => (age_secs / 3600, "hour"),
+        _ => (age_secs / 86_400, "day"),
+    };
+    let plural = if count == 1 { "" } else { "s" };
+    format!("index fetched {count} {unit}{plural} ago")
+}
+
+/// Current time in Unix epoch milliseconds; zero if the clock is before 1970.
+pub fn now_millis() -> u64 {
+    let since_epoch = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::index_note;
+
+    const MINUTE: u64 = 60_000;
+    const HOUR: u64 = 60 * MINUTE;
+    const DAY: u64 = 24 * HOUR;
+
+    #[test]
+    fn index_note_says_never_fetched_without_a_time() {
+        assert_eq!(index_note(None, 5 * HOUR), "index never fetched");
+    }
+
+    #[test]
+    fn index_note_says_just_now_under_a_minute() {
+        assert_eq!(
+            index_note(Some(1_000_000), 1_030_000),
+            "index fetched just now"
+        );
+    }
+
+    #[test]
+    fn index_note_counts_minutes_hours_and_days_in_singular_and_plural() {
+        let now = 10 * DAY;
+        assert_eq!(
+            index_note(Some(now - MINUTE), now),
+            "index fetched 1 minute ago"
+        );
+        assert_eq!(
+            index_note(Some(now - 5 * MINUTE), now),
+            "index fetched 5 minutes ago"
+        );
+        assert_eq!(
+            index_note(Some(now - HOUR), now),
+            "index fetched 1 hour ago"
+        );
+        assert_eq!(
+            index_note(Some(now - 3 * HOUR), now),
+            "index fetched 3 hours ago"
+        );
+        assert_eq!(index_note(Some(now - DAY), now), "index fetched 1 day ago");
+        assert_eq!(
+            index_note(Some(now - 2 * DAY), now),
+            "index fetched 2 days ago"
+        );
+    }
+
+    #[test]
+    fn index_note_treats_a_fetch_time_in_the_future_as_just_now() {
+        assert_eq!(
+            index_note(Some(2_000_000), 1_000_000),
+            "index fetched just now"
+        );
+    }
+}
 
 /// Filter the source against precomputed keys (zero allocations per frame),
 /// then materialize only the requested page. Returns the filtered total.
@@ -126,6 +210,8 @@ pub struct PackagesState {
     pub kind: Option<PackageKind>,
     pub apk: Vec<ApkPackage>,
     pub apk_updates: Vec<ApkUpdate>,
+    /// When apk last fetched its package index (epoch milliseconds, `None` = never).
+    pub apk_index_millis: Option<u64>,
     pub apk_repositories: Vec<ursine_api::ApkRepository>,
     /// Add-repository form inputs.
     pub apk_repo_url: String,
@@ -194,6 +280,7 @@ impl Default for PackagesState {
             kind: None,
             apk: Vec::new(),
             apk_updates: Vec::new(),
+            apk_index_millis: None,
             apk_repositories: Vec::new(),
             apk_repo_url: String::new(),
             apk_repo_tag: String::new(),
@@ -248,6 +335,7 @@ impl PackagesState {
     fn apache_clear(&mut self) {
         self.apk.clear();
         self.apk_updates.clear();
+        self.apk_index_millis = None;
         self.apk_repositories.clear();
         self.flatpak.clear();
         self.flatpak_updates.clear();
@@ -302,8 +390,9 @@ impl PackagesState {
         };
     }
 
-    pub fn apply_apk_updates(&mut self, updates: Vec<ApkUpdate>) {
-        self.apk_updates = updates;
+    pub fn apply_apk_updates(&mut self, check: ApkUpdateCheck) {
+        self.apk_updates = check.updates;
+        self.apk_index_millis = check.index_refreshed_millis;
     }
 
     pub fn apply_apk_repositories(&mut self, repositories: Vec<ursine_api::ApkRepository>) {
@@ -584,6 +673,8 @@ impl PackagesState {
                 PackageKind::Flatpak => updates_auto.flatpak,
             },
             number,
+            index_note: (kind == PackageKind::Apk)
+                .then(|| index_note(self.apk_index_millis, now_millis())),
             refresh: Message::PackageUpdatesRefreshRequested,
             refresh_armed: !self.busy && !self.action_busy && !self.updates_checking,
         };

@@ -175,7 +175,9 @@ packages whose name holds every word are listed.
 `list_apk_updates` answers from the cached index by default: it writes
 nothing and needs no network, so a client may poll it. `refresh=true`
 runs `apk update` first — that request rewrites the index cache and is
-reported as mutating by the catalogue. `upgrade_apk_package` runs
+reported as mutating by the catalogue. The answer also carries
+`index_refreshed_millis`: the time the package index was last fetched, in
+Unix epoch milliseconds, or `null` when no index was ever fetched. `upgrade_apk_package` runs
 `apk upgrade <package>` and answers `not_found` (with a `fix`) when the
 package is not installed.
 
