@@ -122,6 +122,9 @@ pub struct ModulesConfig {
     /// Runtime detection through Tracee (SPEC-tracee).
     #[serde(default)]
     pub tracee: TriState,
+    /// Linux audit framework views (SPEC-auditd).
+    #[serde(default)]
+    pub auditd: TriState,
 }
 
 impl Default for ModulesConfig {
@@ -145,6 +148,7 @@ impl Default for ModulesConfig {
             booster: TriState::Auto,
             apparmor: TriState::Auto,
             tracee: TriState::Auto,
+            auditd: TriState::Auto,
         }
     }
 }

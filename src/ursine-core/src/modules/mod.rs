@@ -8,6 +8,7 @@ use ursine_api::{Action, ApiError, Capability, ModuleId, Principal, Response, Ur
 use std::path::PathBuf;
 
 pub mod apparmor;
+pub mod auditd;
 pub mod bluetooth;
 pub mod booster;
 pub mod crontab;
@@ -75,6 +76,7 @@ fn required_caps(module: ModuleId) -> &'static [Capability] {
         ModuleId::Booster => &[Capability::Booster],
         ModuleId::Apparmor => &[Capability::Apparmor],
         ModuleId::Tracee => &[Capability::Tracee],
+        ModuleId::Auditd => &[Capability::Auditd],
         ModuleId::Services
         | ModuleId::System
         | ModuleId::Config
@@ -164,6 +166,7 @@ pub async fn handle(
 
         (ModuleId::Apparmor, action) => apparmor::handle(action, ctx).await,
         (ModuleId::Tracee, action) => tracee::handle(action, ctx).await,
+        (ModuleId::Auditd, action) => auditd::handle(action, ctx).await,
 
         _ => Err(ApiError::invalid(format!(
             "action {} is not valid for module {}",
@@ -294,6 +297,9 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ApparmorAutodep { .. } => "apparmor_autodep",
         Action::ApparmorFeaturesAbi => "apparmor_features_abi",
         Action::ApparmorDecode { .. } => "apparmor_decode",
+        Action::AuditdStatus => "auditd_status",
+        Action::AuditdSearch { .. } => "auditd_search",
+        Action::AuditdReport { .. } => "auditd_report",
         Action::ApparmorEasyprof { .. } => "apparmor_easyprof",
         Action::ApparmorEasyprofList { .. } => "apparmor_easyprof_list",
         Action::TraceeStatus => "tracee_status",

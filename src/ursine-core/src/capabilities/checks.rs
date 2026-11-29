@@ -41,6 +41,16 @@ impl Sysinfo for SystemSysinfo {
     }
 }
 
+/// Every named tool exists in the fixed system directories the modules run
+/// them from (never PATH).
+fn fixed_dirs_have(sys: &dyn Sysinfo, names: &[&str]) -> bool {
+    names.iter().all(|name| {
+        ["/usr/sbin", "/usr/bin", "/sbin", "/bin"]
+            .iter()
+            .any(|dir| sys.path_exists(&Path::new(dir).join(name)))
+    })
+}
+
 /// One capability, live check.
 pub fn check_capability(sys: &dyn Sysinfo, cap: Capability) -> bool {
     match cap {
@@ -115,17 +125,13 @@ pub fn check_capability(sys: &dyn Sysinfo, cap: Capability) -> bool {
         // Same fixed candidate dirs the module probes: a PATH-only hit
         // would green the capability while every action returns
         // Unavailable.
-        Capability::Apparmor => {
-            let bin = |name: &str| {
-                ["/usr/sbin", "/usr/bin", "/sbin", "/bin"]
-                    .iter()
-                    .any(|dir| sys.path_exists(&Path::new(dir).join(name)))
-            };
-            bin("aa-status") && bin("apparmor_parser")
-        }
+        Capability::Apparmor => fixed_dirs_have(sys, &["aa-status", "apparmor_parser"]),
         // The FeralOS layout: the wrapper runs this exact path and the signatures
         // sit next to it, so a binary elsewhere is not a usable install.
         Capability::Tracee => sys.path_exists(Path::new("/usr/libexec/tracee/tracee")),
+        // Same reason as AppArmor above: the audit module runs these three
+        // tools only from the fixed directories.
+        Capability::Auditd => fixed_dirs_have(sys, &["auditctl", "ausearch", "aureport"]),
         // Uniform theming: ANY normal login user (uid 1000..60000, aligned
         // with the module's identity check) has a supported shell config.
         // `theming.detect` refines per target user at call time.
@@ -203,5 +209,6 @@ pub fn hints(cap: Capability) -> (&'static str, &'static str) {
             "apk add apparmor apparmor-utils",
         ),
         Capability::Tracee => ("tracee is not installed", "apk add tracee"),
+        Capability::Auditd => ("audit tools are not installed", "apk add audit"),
     }
 }

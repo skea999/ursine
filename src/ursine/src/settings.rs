@@ -90,6 +90,10 @@ const MODULE_SWITCHES: &[ModuleSwitch] = &[
         module: ModuleId::Tracee,
         title: "Runtime detection",
     },
+    ModuleSwitch {
+        module: ModuleId::Auditd,
+        title: "System audit",
+    },
 ];
 
 impl SettingsState {
@@ -225,6 +229,7 @@ fn module_switch(config: &ConfigSnapshot, module: ModuleId) -> TriState {
         ModuleId::Booster => config.modules.booster,
         ModuleId::Apparmor => config.modules.apparmor,
         ModuleId::Tracee => config.modules.tracee,
+        ModuleId::Auditd => config.modules.auditd,
         // Log viewer: read-only, always auto (no switch).
         ModuleId::Logs | ModuleId::System | ModuleId::Config | ModuleId::Capabilities => {
             TriState::Auto

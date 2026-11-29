@@ -365,6 +365,26 @@ module; spec: `docs/specs/SPEC-tracee.md`.
   the CI image, eBPF needs the host kernel). Open item: compare one captured
   line on a test host before release.
 
+### auditd — decision 2026-11-29
+
+User decision: integrate the FeralOS "complete security" stack, starting
+with the Linux audit framework; spec: `docs/specs/SPEC-auditd.md`.
+
+- Required (read-only): `auditd_status` (`auditctl -s` and `-l`),
+  `auditd_search` (`ausearch` with key, message type, keyword time window,
+  failed-only filter, bounded limit), `auditd_report` (`aureport` summary,
+  failed authentications, executables). Panel "System audit" in the GUI,
+  `ursinectl auditd …` in the CLI, same task.
+- Deferred: rule editing and the kernel flags (`auditctl -a/-w/-D/-e/-f/-b`).
+  FeralOS loads `/etc/audit/audit.rules` with `-e 2` (immutable until
+  reboot) and the file belongs to `complete-security-config`; a rule change
+  needs a reboot and would fight the package. Revisit with a `rules.d`
+  drop-in design.
+- Out of scope here: starting and stopping `auditd` (Services module) and
+  raw `/var/log/audit` files (Logs module).
+- Capability `Auditd` (`auditctl`, `ausearch`, `aureport` present; fix
+  `apk add audit`).
+
 ### Optional v2 candidates
 
 Not required by the intent table but compatible:

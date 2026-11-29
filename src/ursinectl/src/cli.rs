@@ -124,6 +124,7 @@ MODULES (wire name; short alias in parentheses):
                       apparmor_decode, apparmor_easyprof,
                       apparmor_easyprof_list
   tracee              tracee_status, tracee_events
+  auditd              auditd_status, auditd_search, auditd_report
 
 EXAMPLES:
   ursinectl system status

@@ -31,6 +31,7 @@ enum Panel {
     Booster,
     Apparmor,
     Tracee,
+    Auditd,
     Theming,
     Logs,
     Crontab,
@@ -168,6 +169,13 @@ const MODULES: &[ModuleEntry] = &[
         any: false,
         panel: Some(Panel::Tracee),
     },
+    ModuleEntry {
+        title: "System audit",
+        module: Some(ModuleId::Auditd),
+        requires: &[Capability::Auditd],
+        any: false,
+        panel: Some(Panel::Auditd),
+    },
 ];
 
 impl HomeState {
@@ -253,7 +261,8 @@ impl HomeState {
                 | Panel::Crontab
                 | Panel::Booster
                 | Panel::Tracee
-                | Panel::Apparmor,
+                | Panel::Apparmor
+                | Panel::Auditd,
             ) => {
                 let available = !Self::is_manually_off(entry, modules)
                     && if entry.any {
@@ -285,6 +294,7 @@ impl HomeState {
                     Some(Panel::Booster) => Message::OpenBooster,
                     Some(Panel::Apparmor) => Message::OpenApparmor,
                     Some(Panel::Tracee) => Message::OpenTracee,
+                    Some(Panel::Auditd) => Message::OpenAuditd,
                     None => unreachable!(),
                 };
                 let open = button::text("Open").on_press_maybe(available.then_some(open_message));
@@ -329,6 +339,7 @@ pub(crate) fn module_mode(modules: &ModulesConfig, module: ModuleId) -> TriState
         ModuleId::Booster => modules.booster,
         ModuleId::Apparmor => modules.apparmor,
         ModuleId::Tracee => modules.tracee,
+        ModuleId::Auditd => modules.auditd,
         // Log viewer: read-only, always auto (no switch).
         ModuleId::Logs | ModuleId::System | ModuleId::Config | ModuleId::Capabilities => {
             TriState::Auto

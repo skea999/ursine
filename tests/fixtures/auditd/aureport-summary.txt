@@ -1,0 +1,29 @@
+
+Summary Report
+======================
+Range of time in logs: 11/14/23 22:15:00.100 - 11/14/23 22:21:40.500
+Selected time for report: 11/14/23 22:15:00 - 11/14/23 22:21:40.500
+Number of changes in configuration: 1
+Number of changes to accounts, groups, or roles: 0
+Number of logins: 1
+Number of failed logins: 1
+Number of authentications: 0
+Number of failed authentications: 1
+Number of users: 2
+Number of terminals: 4
+Number of host names: 3
+Number of executables: 4
+Number of commands: 2
+Number of files: 0
+Number of AVC's: 0
+Number of MAC events: 0
+Number of failed syscalls: 1
+Number of anomaly events: 0
+Number of responses to anomaly events: 0
+Number of crypto events: 0
+Number of integrity events: 0
+Number of virt events: 0
+Number of keys: 2
+Number of process IDs: 6
+Number of events: 7
+

@@ -285,6 +285,26 @@ profile saves are syntax-checked before writing and rotate the
 .I backup_configs
 slots; the notifications button activates aa-notify from the next login.
 .TP
+.B auditd
+auditd_status, auditd_search, auditd_report. Read-only views of the Linux
+audit framework through
+.BR auditctl ,
+.B ausearch
+and
+.BR aureport .
+.B auditd_search
+takes an optional
+.IR key ,
+.IR message_type ,
+.I since
+(an ausearch keyword such as
+.BR today )
+and
+.IR limit
+(1 to 1000); nothing is written. Needs the
+.B audit
+package.
+.TP
 .B booster
 booster_config_get, booster_config_set, booster_regenerate. Edits
 .I /etc/booster.yaml

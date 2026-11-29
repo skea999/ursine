@@ -1,0 +1,9 @@
+
+Executable Summary Report
+=================================
+total  file
+=================================
+2  /usr/sbin/sshd
+1  /usr/bin/sudo
+1  /usr/bin/cat
+1  /usr/bin/vi

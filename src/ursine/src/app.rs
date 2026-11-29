@@ -11,6 +11,7 @@ use ursine_api::{
 };
 
 use crate::apparmor::{ApparmorOp, ApparmorQuery, ApparmorState};
+use crate::auditd::AuditdState;
 use crate::bluetooth::BluetoothState;
 use crate::booster::BoosterState;
 use crate::client::{self, AuthSession, ConfigSnapshot, SearchPage};
@@ -130,6 +131,7 @@ enum Screen {
     Booster,
     Apparmor,
     Tracee,
+    Auditd,
 }
 
 pub struct App {
@@ -156,6 +158,7 @@ pub struct App {
     booster: BoosterState,
     apparmor: ApparmorState,
     tracee: TraceeState,
+    auditd: AuditdState,
     screen: Screen,
     /// Sidebar collapsed to icons only (modern software-center rail).
     nav_collapsed: bool,
@@ -681,6 +684,21 @@ pub enum Message {
     ApparmorDecodeChanged(String),
     /// Easyprof input changed (field key, new value).
     ApparmorEasyprofChanged(&'static str, String),
+
+    /// `auditd_status` + `auditd_report` finished.
+    AuditdLoaded(
+        u64,
+        Result<(ursine_api::AuditdStatus, ursine_api::AuditdReport), ApiError>,
+    ),
+    /// Open the System audit screen.
+    OpenAuditd,
+    AuditKeyChanged(String),
+    AuditTypeChanged(String),
+    AuditSinceSelected(usize),
+    AuditFailedToggled(bool),
+    AuditSearchRun,
+    /// `auditd_search` finished.
+    AuditSearchLoaded(u64, Result<ursine_api::AuditdSearch, ApiError>),
     SignOut,
 }
 
@@ -727,6 +745,7 @@ impl cosmic::Application for App {
             booster: BoosterState::default(),
             apparmor: ApparmorState::default(),
             tracee: TraceeState::default(),
+            auditd: AuditdState::default(),
             screen: Screen::Home,
             nav_collapsed: false,
             window_width: 1200.0,
@@ -1006,6 +1025,21 @@ impl cosmic::Application for App {
                 "vars" => self.apparmor.easyprof_vars = value,
                 other => debug_assert!(false, "unknown easyprof field {other}"),
             },
+            Message::OpenAuditd => {
+                self.screen = Screen::Auditd;
+                return self.load_auditd();
+            }
+            Message::AuditdLoaded(epoch, result) => {
+                return self.finish_auditd_loaded(epoch, result)
+            }
+            Message::AuditKeyChanged(value) => self.auditd.key_input = value,
+            Message::AuditTypeChanged(value) => self.auditd.type_input = value,
+            Message::AuditSinceSelected(index) => self.auditd.since_index = index,
+            Message::AuditFailedToggled(value) => self.auditd.failed_only = value,
+            Message::AuditSearchRun => return self.run_auditd_search(),
+            Message::AuditSearchLoaded(epoch, result) => {
+                return self.finish_auditd_search(epoch, result)
+            }
             Message::RefreshNetwork => return self.load_network(),
             Message::NetworkLoaded(epoch, result) => return self.finish_network(epoch, result),
             Message::WifiEnabled(enabled) => {
@@ -2257,6 +2291,7 @@ impl cosmic::Application for App {
                     Screen::Crontab => self.crontab.view(),
                     Screen::Booster => self.booster.view(),
                     Screen::Apparmor => self.apparmor.view(),
+                    Screen::Auditd => self.auditd.view(),
                 };
                 // Responsive chrome: tighter padding on small windows and a
                 // readable max width on large ones.
@@ -4052,7 +4087,7 @@ impl App {
         use cosmic::iced::Length;
         use cosmic::widget::{button, column, container, icon, row, scrollable, text, tooltip};
 
-        let entries: [(Screen, &str, &str); 19] = [
+        let entries: [(Screen, &str, &str); 20] = [
             (Screen::Home, "Overview", "go-home-symbolic"),
             (
                 Screen::Packages,
@@ -4082,6 +4117,11 @@ impl App {
                 Screen::Tracee,
                 "Runtime detection",
                 "security-high-symbolic",
+            ),
+            (
+                Screen::Auditd,
+                "System audit",
+                "dialog-information-symbolic",
             ),
             (Screen::Settings, "Settings", "emblem-system-symbolic"),
         ];
@@ -4211,6 +4251,7 @@ impl App {
             Screen::Booster => Message::OpenBooster,
             Screen::Apparmor => Message::OpenApparmor,
             Screen::Tracee => Message::OpenTracee,
+            Screen::Auditd => Message::OpenAuditd,
         }
     }
 
@@ -4260,6 +4301,7 @@ impl App {
             Screen::Booster => self.module_off(ModuleId::Booster),
             Screen::Apparmor => self.module_off(ModuleId::Apparmor),
             Screen::Tracee => self.module_off(ModuleId::Tracee),
+            Screen::Auditd => self.module_off(ModuleId::Auditd),
         }
     }
 
@@ -4270,6 +4312,7 @@ impl App {
             Screen::Booster => self.cap_available(Capability::Booster),
             Screen::Apparmor => self.cap_available(Capability::Apparmor),
             Screen::Tracee => self.cap_available(Capability::Tracee),
+            Screen::Auditd => self.cap_available(Capability::Auditd),
             Screen::Packages => {
                 self.cap_available(Capability::Nix)
                     || self.cap_available(Capability::Apk)
@@ -5912,6 +5955,94 @@ impl App {
                     return Task::none();
                 }
                 self.booster.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
+    /// Read the audit status and the `aureport` tables (read-only screen).
+    fn load_auditd(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.auditd.busy {
+            return Task::none();
+        }
+        self.auditd.busy = true;
+        self.auditd.error = None;
+        self.auditd.message = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(
+            async move { Message::AuditdLoaded(epoch, client::auditd_overview(token).await) },
+        )
+        .map(cosmic::Action::App)
+    }
+
+    fn finish_auditd_loaded(
+        &mut self,
+        epoch: u64,
+        result: Result<(ursine_api::AuditdStatus, ursine_api::AuditdReport), ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        self.auditd.busy = false;
+        match result {
+            Ok((status, report)) => self.auditd.apply_overview(status, report),
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.auditd.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
+    /// Search the audit logs with the form values (blank fields are skipped).
+    fn run_auditd_search(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.auditd.searching {
+            return Task::none();
+        }
+        let (key, message_type, since) = crate::auditd::query_from(
+            &self.auditd.key_input,
+            &self.auditd.type_input,
+            self.auditd.since_index,
+        );
+        self.auditd.searching = true;
+        self.auditd.error = None;
+        let token = session.token.clone();
+        let failed_only = self.auditd.failed_only;
+        let epoch = self.epoch;
+        Task::future(async move {
+            Message::AuditSearchLoaded(
+                epoch,
+                client::auditd_search(token, key, message_type, since, failed_only).await,
+            )
+        })
+        .map(cosmic::Action::App)
+    }
+
+    fn finish_auditd_search(
+        &mut self,
+        epoch: u64,
+        result: Result<ursine_api::AuditdSearch, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        self.auditd.searching = false;
+        match result {
+            Ok(search) => self.auditd.events = Some(search),
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.auditd.error = Some(friendly(&error));
             }
         }
         Task::none()

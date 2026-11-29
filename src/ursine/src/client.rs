@@ -707,6 +707,50 @@ pub async fn booster_config_set(
         .map_err(|e| ApiError::internal(format!("decode booster config: {e}")))
 }
 
+/// Audit status (`auditctl`) and the `aureport` tables, fetched together.
+pub async fn auditd_overview(
+    token: SessionToken,
+) -> Result<(ursine_api::AuditdStatus, ursine_api::AuditdReport), ApiError> {
+    let status = call(token.clone(), ModuleId::Auditd, Action::AuditdStatus, None).await?;
+    let report = call(
+        token,
+        ModuleId::Auditd,
+        Action::AuditdReport { since: None },
+        None,
+    )
+    .await?;
+    let status = serde_json::from_value(status)
+        .map_err(|e| ApiError::internal(format!("decode audit status: {e}")))?;
+    let report = serde_json::from_value(report)
+        .map_err(|e| ApiError::internal(format!("decode audit report: {e}")))?;
+    Ok((status, report))
+}
+
+/// Events matching the search form (`ausearch`, newest kept).
+pub async fn auditd_search(
+    token: SessionToken,
+    key: Option<String>,
+    message_type: Option<String>,
+    since: Option<String>,
+    failed_only: bool,
+) -> Result<ursine_api::AuditdSearch, ApiError> {
+    let value = call(
+        token,
+        ModuleId::Auditd,
+        Action::AuditdSearch {
+            key,
+            message_type,
+            since,
+            failed_only,
+            limit: None,
+        },
+        None,
+    )
+    .await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode audit search: {e}")))
+}
+
 /// `AppArmor` state: aa-status parse + profile files + notifications.
 pub async fn apparmor_status(token: SessionToken) -> Result<ursine_api::ApparmorView, ApiError> {
     let value = call(token, ModuleId::Apparmor, Action::ApparmorStatus, None).await?;

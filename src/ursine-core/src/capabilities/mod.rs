@@ -107,6 +107,7 @@ pub fn module_switch(modules: &ModulesConfig, cap: Capability) -> TriState {
         Capability::Booster => modules.booster,
         Capability::Apparmor => modules.apparmor,
         Capability::Tracee => modules.tracee,
+        Capability::Auditd => modules.auditd,
     }
 }
 

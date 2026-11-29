@@ -6,6 +6,7 @@
 
 pub mod action;
 pub mod apparmor;
+pub mod auditd;
 pub mod bluetooth;
 pub mod booster;
 pub mod capability;
@@ -38,6 +39,7 @@ pub use action::Action;
 pub use apparmor::{
     ApparmorCheck, ApparmorFile, ApparmorOutput, ApparmorProfile, ApparmorProfileFile, ApparmorView,
 };
+pub use auditd::{AuditdCount, AuditdReport, AuditdSearch, AuditdStatus};
 pub use bluetooth::{BluetoothAdapter, BluetoothDevice, BluetoothOp, BluetoothView};
 pub use booster::{BoosterConfig, BoosterConfigPatch, BoosterRegenerateReport};
 pub use capability::{Capability, CapabilityReport};

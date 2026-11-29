@@ -1,0 +1,3 @@
+At 22:15:00 11/14/23 system, acting as root, unsuccessfully authenticated moze using /usr/bin/sudo
+At 22:16:40 11/14/23 root unsuccessfully logged-in ssh using /usr/sbin/sshd
+At 22:19:10 11/14/23 unknown(1000) unsuccessfully opened-file using /usr/bin/vi

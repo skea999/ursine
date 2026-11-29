@@ -1384,6 +1384,34 @@ const TRACEE_EVENTS: ActionSpec = row(
         param("contains", false),
     ],
 );
+// -- auditd (read-only) --
+const AUDITD_STATUS: ActionSpec = row(
+    "auditd_status",
+    ModuleId::Auditd,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+const AUDITD_SEARCH: ActionSpec = row(
+    "auditd_search",
+    ModuleId::Auditd,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[
+        param("key", false),
+        param("message_type", false),
+        param("since", false),
+        param("failed_only", false),
+        param("limit", false),
+    ],
+);
+const AUDITD_REPORT: ActionSpec = row(
+    "auditd_report",
+    ModuleId::Auditd,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[param("since", false)],
+);
 
 /// The catalogue, one row per `Action` variant, in declaration order.
 pub static ACTIONS: &[ActionSpec] = &[
@@ -1566,6 +1594,9 @@ pub static ACTIONS: &[ActionSpec] = &[
     // -- Tracee --
     TRACEE_STATUS,
     TRACEE_EVENTS,
+    AUDITD_STATUS,
+    AUDITD_SEARCH,
+    AUDITD_REPORT,
 ];
 
 impl Action {
@@ -1727,6 +1758,9 @@ impl Action {
             Self::ApparmorEasyprofList { .. } => &APPARMOR_EASYPROF_LIST,
             Self::TraceeStatus => &TRACEE_STATUS,
             Self::TraceeEvents { .. } => &TRACEE_EVENTS,
+            Self::AuditdStatus => &AUDITD_STATUS,
+            Self::AuditdSearch { .. } => &AUDITD_SEARCH,
+            Self::AuditdReport { .. } => &AUDITD_REPORT,
         }
     }
 

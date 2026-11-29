@@ -1,0 +1,7 @@
+At 22:15:00 11/14/23 system, acting as root, unsuccessfully authenticated moze using /usr/bin/sudo
+At 22:16:40 11/14/23 root unsuccessfully logged-in ssh using /usr/sbin/sshd
+At 22:17:30 11/14/23 unknown(1000) successfully logged-in ssh using /usr/sbin/sshd
+At 22:18:20 11/14/23 unknown(1000), acting as root, successfully executed
+At 22:19:10 11/14/23 unknown(1000) unsuccessfully opened-file using /usr/bin/vi
+At 22:20:00 11/14/23 unknown(1000) successfully added-audit-rule identity
+At 22:21:40 11/14/23 unknown(1000) successfully ran-command sudo ls

@@ -11,6 +11,13 @@
   with a filter. Capability `Tracee` (fix `apk add tracee`); GUI screen
   "Runtime detection"; `ursinectl tracee …`, guide and man page. Editing
   `TRACEE_ARGS` is deferred (the init wrapper sources it as root shell code).
+- **`auditd` module** (SPEC-auditd): read-only views of the Linux audit
+  framework — kernel status and loaded rules (`auditctl`), a log search with
+  key, message type, keyword time window, failed-only filter and bounded
+  limit (`ausearch`), and the summary, failed-authentication and executable
+  tables (`aureport`). Rule editing is deferred (FeralOS locks the rules
+  with `-e 2`). Capability `Auditd` (`apk add audit`); parity in the same
+  task: "System audit" GUI screen and `ursinectl auditd` actions.
 
 - **Read-only credentials and client identity** (`ursine-api`, `ursine-core`,
   `ursinectl`, GUI): the `auth` handshake takes optional `read_only` and
