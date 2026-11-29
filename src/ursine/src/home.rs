@@ -33,6 +33,7 @@ enum Panel {
     Tracee,
     Auditd,
     Fail2ban,
+    Aide,
     Theming,
     Logs,
     Crontab,
@@ -184,6 +185,13 @@ const MODULES: &[ModuleEntry] = &[
         any: false,
         panel: Some(Panel::Fail2ban),
     },
+    ModuleEntry {
+        title: "File integrity",
+        module: Some(ModuleId::Aide),
+        requires: &[Capability::Aide],
+        any: false,
+        panel: Some(Panel::Aide),
+    },
 ];
 
 impl HomeState {
@@ -271,7 +279,8 @@ impl HomeState {
                 | Panel::Tracee
                 | Panel::Apparmor
                 | Panel::Auditd
-                | Panel::Fail2ban,
+                | Panel::Fail2ban
+                | Panel::Aide,
             ) => {
                 let available = !Self::is_manually_off(entry, modules)
                     && if entry.any {
@@ -305,6 +314,7 @@ impl HomeState {
                     Some(Panel::Tracee) => Message::OpenTracee,
                     Some(Panel::Auditd) => Message::OpenAuditd,
                     Some(Panel::Fail2ban) => Message::OpenFail2ban,
+                    Some(Panel::Aide) => Message::OpenAide,
                     None => unreachable!(),
                 };
                 let open = button::text("Open").on_press_maybe(available.then_some(open_message));
@@ -351,6 +361,7 @@ pub(crate) fn module_mode(modules: &ModulesConfig, module: ModuleId) -> TriState
         ModuleId::Tracee => modules.tracee,
         ModuleId::Auditd => modules.auditd,
         ModuleId::Fail2ban => modules.fail2ban,
+        ModuleId::Aide => modules.aide,
         // Log viewer: read-only, always auto (no switch).
         ModuleId::Logs | ModuleId::System | ModuleId::Config | ModuleId::Capabilities => {
             TriState::Auto

@@ -1,0 +1,30 @@
+Start timestamp: 2026-11-29 17:50:49 +0000 (AIDE 0.19.5)
+AIDE found NO differences between database and filesystem. Looks okay!!
+
+Number of entries:	3
+
+---------------------------------------------------
+The attributes of the (uncompressed) database(s):
+---------------------------------------------------
+
+/var/lib/aide/aide.db
+ SHA256    : +U68m6pdTnA6dkzqrH706cfHdO46KSeA
+             ARp+kq/XDlM=
+ SHA512    : 3SiHvjHf/4SDkDryi54xWFw9X+JuDDqk
+             xtOFHgKjllAgY95RftxJcq0uLYuZ5z8J
+             y/QXY6voiO5Vy5GzbiHArQ==
+ STRIBOG256: t4iL6Od3u7L8gYAiC+Yx9n1UsE6/KO56
+             NNV1ODmmzW8=
+ STRIBOG512: LTR4HX3VUIz5mCZQpEdL1EWVI3nJUbLb
+             HWwc4I8H2URqH+eD3w+L1CPxHNq9NNS9
+             fX1z+gYInhvyMD05ZLaVNQ==
+ SHA512/256: 5hO3UqLe6xdijfbVekjVatgSedB89B7E
+             SHHriG42HYQ=
+ SHA3-256  : NwZLXYccYtIl+iwuW10MCw6PpDIGEwzM
+             ov+RnLTTZRw=
+ SHA3-512  : PjXeUCQ5wMBgf5TnJFrj/fewGxmFgyrW
+             21YLjcebnC+vieE5yuUfVahpKDE/ZbIc
+             A0db3fhvcfV8tN0WNeklEg==
+
+
+End timestamp: 2026-11-29 17:50:49 +0000 (run time: 0m 0s)

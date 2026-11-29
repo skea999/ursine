@@ -401,6 +401,20 @@ starting with brute-force bans through `fail2ban-client`; spec:
 - Capability `Fail2ban` (`fail2ban-client`, fix `apk add fail2ban`); parity
   same task: GUI + `ursinectl fail2ban_*` + docs/man.
 
+### aide — decision 2026-11-29
+
+Owner decision: integrate the FeralOS complete-security stack, AIDE first.
+Spec: `docs/specs/SPEC-aide.md`.
+
+- [ ] `aide` module: status (config, baseline, last report, version), check
+  as a job (`aide --check`, changes are a result not a failure), create
+  baseline (`aide --init`, refused when one exists), update baseline
+  (`aide --update`, destructive, needs `--yes`/confirmation, one rotated
+  backup). Paths from `/etc/aide.conf` confined to `/var/lib/aide`.
+- Deferred: scheduling (the FeralOS daily cron stays), `--compare`, `--limit`.
+- Capability `Aide` (fix `apk add aide`, see the packaging note in the spec);
+  parity same task: GUI "File integrity" screen + `ursinectl aide …` + docs/man.
+
 ### Optional v2 candidates
 
 Not required by the intent table but compatible:

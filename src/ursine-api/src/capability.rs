@@ -54,11 +54,13 @@ pub enum Capability {
     Auditd,
     /// `fail2ban-client` present (SPEC-fail2ban).
     Fail2ban,
+    /// `aide` binary present (file integrity, SPEC-aide).
+    Aide,
 }
 
 impl Capability {
     /// Every capability the daemon probes, in display order.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Btrbk,
         Self::Btrfs,
         Self::Nix,
@@ -81,6 +83,7 @@ impl Capability {
         Self::Tracee,
         Self::Auditd,
         Self::Fail2ban,
+        Self::Aide,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -104,6 +107,7 @@ impl Capability {
             Self::Crontab => "crontab",
             Self::Booster => "booster",
             Self::Apparmor => "apparmor",
+            Self::Aide => "aide",
             Self::Tracee => "tracee",
             Self::Auditd => "auditd",
             Self::Fail2ban => "fail2ban",
@@ -154,7 +158,8 @@ mod tests {
 
     #[test]
     fn all_capabilities_are_listed_once() {
-        assert_eq!(Capability::ALL.len(), 22);
+        assert_eq!(Capability::ALL.len(), 23);
+        assert!(Capability::ALL.contains(&Capability::Aide));
         assert!(Capability::ALL.contains(&Capability::Apk));
         assert!(Capability::ALL.contains(&Capability::Flatpak));
         assert!(Capability::ALL.contains(&Capability::Theming));

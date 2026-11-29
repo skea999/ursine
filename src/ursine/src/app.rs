@@ -10,6 +10,7 @@ use ursine_api::{
     ThemeApplyReport, ThemeSnapshot, ThemingStatus, TriState, UpdatesAuto,
 };
 
+use crate::aide::{AideOp, AideState};
 use crate::apparmor::{ApparmorOp, ApparmorQuery, ApparmorState};
 use crate::auditd::AuditdState;
 use crate::bluetooth::BluetoothState;
@@ -54,6 +55,7 @@ const JOB_PANEL_TAIL_BYTES: usize = 16 * 1024;
 pub enum JobOrigin {
     Packages,
     Store,
+    Aide,
 }
 
 /// A background package job being polled: exact terminal bytes plus its
@@ -134,6 +136,7 @@ enum Screen {
     Tracee,
     Auditd,
     Fail2ban,
+    Aide,
 }
 
 pub struct App {
@@ -162,6 +165,7 @@ pub struct App {
     tracee: TraceeState,
     auditd: AuditdState,
     fail2ban: Fail2banState,
+    aide: AideState,
     screen: Screen,
     /// Sidebar collapsed to icons only (modern software-center rail).
     nav_collapsed: bool,
@@ -717,6 +721,16 @@ pub enum Message {
     Fail2banCancelled,
     /// A confirmed change finished: its success text, or the error.
     Fail2banOpDone(u64, Result<String, ApiError>),
+    /// Open the file integrity screen (SPEC-aide).
+    OpenAide,
+    /// `aide_status` finished.
+    AideLoaded(u64, Result<ursine_api::AideStatus, ApiError>),
+    /// Check, create or update was pressed (update asks for confirmation first).
+    AideOpRequested(AideOp),
+    AideOpConfirmed,
+    AideOpCancelled,
+    /// The job-start call finished; the returned job id is tracked on success.
+    AideOpStarted(u64, AideOp, Result<serde_json::Value, ApiError>),
     SignOut,
 }
 
@@ -765,6 +779,7 @@ impl cosmic::Application for App {
             tracee: TraceeState::default(),
             auditd: AuditdState::default(),
             fail2ban: Fail2banState::default(),
+            aide: AideState::default(),
             screen: Screen::Home,
             nav_collapsed: false,
             window_width: 1200.0,
@@ -1021,6 +1036,23 @@ impl cosmic::Application for App {
             Message::Fail2banCancelled => self.fail2ban.pending = None,
             Message::Fail2banOpDone(epoch, result) => {
                 return self.finish_fail2ban_op(epoch, result)
+            }
+            Message::OpenAide => {
+                self.screen = Screen::Aide;
+                return self.load_aide();
+            }
+            Message::AideLoaded(epoch, result) => return self.finish_aide_loaded(epoch, result),
+            Message::AideOpRequested(op) => {
+                if op == AideOp::Update {
+                    self.aide.pending_update = true;
+                } else {
+                    return self.run_aide_op(op);
+                }
+            }
+            Message::AideOpConfirmed => return self.run_aide_op(AideOp::Update),
+            Message::AideOpCancelled => self.aide.pending_update = false,
+            Message::AideOpStarted(epoch, op, result) => {
+                return self.finish_aide_started(epoch, op, result);
             }
             Message::OpenApparmor => {
                 self.screen = Screen::Apparmor;
@@ -2326,6 +2358,7 @@ impl cosmic::Application for App {
                     Screen::Apparmor => self.apparmor.view(),
                     Screen::Auditd => self.auditd.view(),
                     Screen::Fail2ban => self.fail2ban.view(),
+                    Screen::Aide => self.aide.view(),
                 };
                 // Responsive chrome: tighter padding on small windows and a
                 // readable max width on large ones.
@@ -2396,6 +2429,7 @@ impl App {
         let other = self
             .apparmor
             .pending_confirm()
+            .or_else(|| self.aide.pending_confirm())
             .or_else(|| self.booster.pending_confirm())
             .or_else(|| self.crontab.pending_confirm())
             .or_else(|| self.fail2ban.pending_confirm())
@@ -3990,6 +4024,10 @@ impl App {
                 self.packages.action_busy = false;
                 self.packages.message = Some(message);
             }
+            JobOrigin::Aide => {
+                self.aide.action_busy = false;
+                self.aide.message = Some(message);
+            }
             JobOrigin::Store => {
                 self.store.action_busy = false;
                 self.store.action_label = None;
@@ -4067,6 +4105,7 @@ impl App {
                 JobOrigin::Packages => {
                     self.load_packages(self.packages.kind.unwrap_or(PackageKind::Apk))
                 }
+                JobOrigin::Aide => self.load_aide(),
                 JobOrigin::Store => self.load_store(),
             }
         } else {
@@ -4122,7 +4161,7 @@ impl App {
         use cosmic::iced::Length;
         use cosmic::widget::{button, column, container, icon, row, scrollable, text, tooltip};
 
-        let entries: [(Screen, &str, &str); 21] = [
+        let entries: [(Screen, &str, &str); 22] = [
             (Screen::Home, "Overview", "go-home-symbolic"),
             (
                 Screen::Packages,
@@ -4162,6 +4201,11 @@ impl App {
                 Screen::Fail2ban,
                 "Login protection",
                 "security-high-symbolic",
+            ),
+            (
+                Screen::Aide,
+                "File integrity",
+                "document-properties-symbolic",
             ),
             (Screen::Settings, "Settings", "emblem-system-symbolic"),
         ];
@@ -4293,6 +4337,7 @@ impl App {
             Screen::Tracee => Message::OpenTracee,
             Screen::Auditd => Message::OpenAuditd,
             Screen::Fail2ban => Message::OpenFail2ban,
+            Screen::Aide => Message::OpenAide,
         }
     }
 
@@ -4451,6 +4496,7 @@ impl App {
             Screen::Tracee => self.module_off(ModuleId::Tracee),
             Screen::Auditd => self.module_off(ModuleId::Auditd),
             Screen::Fail2ban => self.module_off(ModuleId::Fail2ban),
+            Screen::Aide => self.module_off(ModuleId::Aide),
         }
     }
 
@@ -4463,6 +4509,7 @@ impl App {
             Screen::Tracee => self.cap_available(Capability::Tracee),
             Screen::Auditd => self.cap_available(Capability::Auditd),
             Screen::Fail2ban => self.cap_available(Capability::Fail2ban),
+            Screen::Aide => self.cap_available(Capability::Aide),
             Screen::Packages => {
                 self.cap_available(Capability::Nix)
                     || self.cap_available(Capability::Apk)
@@ -6199,6 +6246,102 @@ impl App {
     }
 
     /// Load the `AppArmor` view (status + files + notifications state).
+    fn load_aide(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.aide.busy || self.aide.action_busy {
+            return Task::none();
+        }
+        self.aide.busy = true;
+        self.aide.error = None;
+        self.aide.message = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(async move { Message::AideLoaded(epoch, client::aide_status(token).await) })
+            .map(cosmic::Action::App)
+    }
+
+    fn finish_aide_loaded(
+        &mut self,
+        epoch: u64,
+        result: Result<ursine_api::AideStatus, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch || self.aide.action_busy {
+            return Task::none();
+        }
+        self.aide.busy = false;
+        match result {
+            Ok(status) => self.aide.apply_status(status),
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.aide.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
+    /// Start a check, create or update job; the job id is tracked on success.
+    fn run_aide_op(&mut self, op: AideOp) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.aide.action_busy || self.aide.busy {
+            return Task::none();
+        }
+        self.aide.action_busy = true;
+        self.aide.pending_update = false;
+        self.aide.error = None;
+        self.aide.message = None;
+        let token = session.token.clone();
+        let epoch = self.epoch;
+        Task::future(async move {
+            let action = match op {
+                AideOp::Check => Action::AideCheck,
+                AideOp::Create => Action::AideInit,
+                AideOp::Update => Action::AideUpdate,
+            };
+            let result = client::call(token, ModuleId::Aide, action, None).await;
+            Message::AideOpStarted(epoch, op, result)
+        })
+        .map(cosmic::Action::App)
+    }
+
+    fn finish_aide_started(
+        &mut self,
+        epoch: u64,
+        op: AideOp,
+        result: Result<serde_json::Value, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        match result {
+            Ok(value) => {
+                if let Some(job_id) = value
+                    .get("job_id")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string)
+                {
+                    // Busy stays on until the tracked job reports done.
+                    self.aide.message = Some(format!("{}: started", op.label()));
+                    return self.track_job(JobOrigin::Aide, job_id, op.label().to_string(), true);
+                }
+                self.aide.action_busy = false;
+            }
+            Err(error) => {
+                self.aide.action_busy = false;
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.aide.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
     fn load_apparmor(&mut self) -> Task<cosmic::Action<Message>> {
         let Some(session) = &self.session else {
             return Task::none();

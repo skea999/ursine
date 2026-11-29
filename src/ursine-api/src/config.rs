@@ -128,6 +128,9 @@ pub struct ModulesConfig {
     /// Brute-force bans through fail2ban (SPEC-fail2ban).
     #[serde(default)]
     pub fail2ban: TriState,
+    /// File integrity management (SPEC-aide).
+    #[serde(default)]
+    pub aide: TriState,
 }
 
 impl Default for ModulesConfig {
@@ -153,6 +156,7 @@ impl Default for ModulesConfig {
             tracee: TriState::Auto,
             auditd: TriState::Auto,
             fail2ban: TriState::Auto,
+            aide: TriState::Auto,
         }
     }
 }

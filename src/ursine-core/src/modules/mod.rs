@@ -7,6 +7,7 @@ use ursine_api::{Action, ApiError, Capability, ModuleId, Principal, Response, Ur
 
 use std::path::PathBuf;
 
+pub mod aide;
 pub mod apparmor;
 pub mod auditd;
 pub mod bluetooth;
@@ -79,6 +80,7 @@ fn required_caps(module: ModuleId) -> &'static [Capability] {
         ModuleId::Tracee => &[Capability::Tracee],
         ModuleId::Auditd => &[Capability::Auditd],
         ModuleId::Fail2ban => &[Capability::Fail2ban],
+        ModuleId::Aide => &[Capability::Aide],
         ModuleId::Services
         | ModuleId::System
         | ModuleId::Config
@@ -170,6 +172,8 @@ pub async fn handle(
         (ModuleId::Tracee, action) => tracee::handle(action, ctx).await,
         (ModuleId::Auditd, action) => auditd::handle(action, ctx).await,
         (ModuleId::Fail2ban, action) => fail2ban::handle(action, ctx).await,
+
+        (ModuleId::Aide, action) => aide::handle(action, ctx).await,
 
         _ => Err(ApiError::invalid(format!(
             "action {} is not valid for module {}",
@@ -312,6 +316,10 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::Fail2banUnban { .. } => "fail2ban_unban",
         Action::Fail2banSettings => "fail2ban_settings",
         Action::Fail2banSetSettings { .. } => "fail2ban_set_settings",
+        Action::AideStatus => "aide_status",
+        Action::AideCheck => "aide_check",
+        Action::AideUpdate => "aide_update",
+        Action::AideInit => "aide_init",
         Action::GetFirewall => "get_firewall",
         Action::SetDefaultFirewallZone { .. } => "set_default_firewall_zone",
         Action::AddFirewallService { .. } => "add_firewall_service",

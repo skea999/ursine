@@ -1,0 +1,1 @@
+  ERROR: /tmp/aide.conf:1: open (read-only) failed for file '/var/lib/aide/aide.db': No such file or directory (line: 'database_in=file:/var/lib/aide/aide.db')

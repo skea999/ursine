@@ -1279,6 +1279,36 @@ pub const SAMPLES: &[Sample] = &[
         destructive: false,
         dispatch: Dispatch::Gate,
     },
+    // -- aide (SPEC-aide): the CI container has no aide binary (it is in the
+    // edge testing repository only), so every action hits the Unavailable gate.
+    Sample {
+        module: ursine_api::ModuleId::Aide,
+        action: "aide_status",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Aide,
+        action: "aide_check",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Aide,
+        action: "aide_update",
+        pairs: &[],
+        destructive: true,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Aide,
+        action: "aide_init",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
 ];
 
 /// Fixture log created by the dispatch tests before `log_read`/`log_search`.
@@ -1293,6 +1323,10 @@ pub fn samples_for(module: ursine_api::ModuleId) -> impl Iterator<Item = &'stati
 /// the drift guards in this file fail when the API grows an action the CLI
 /// help or tag parser does not know about.
 pub const ALL_ACTIONS: &[&str] = &[
+    "aide_check",
+    "aide_init",
+    "aide_status",
+    "aide_update",
     "add_firewall_port",
     "add_firewall_service",
     "add_printer",

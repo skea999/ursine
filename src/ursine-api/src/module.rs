@@ -54,6 +54,8 @@ pub enum ModuleId {
     Auditd,
     /// Brute-force bans through `fail2ban-client` (SPEC-fail2ban).
     Fail2ban,
+    /// File integrity baseline through the `aide` CLI (SPEC-aide).
+    Aide,
 }
 
 impl ModuleId {
@@ -84,6 +86,7 @@ impl ModuleId {
             Self::Tracee => "tracee",
             Self::Auditd => "auditd",
             Self::Fail2ban => "fail2ban",
+            Self::Aide => "aide",
         }
     }
 }
@@ -127,6 +130,7 @@ mod tests {
             ModuleId::Tracee,
             ModuleId::Auditd,
             ModuleId::Fail2ban,
+            ModuleId::Aide,
         ] {
             let s = serde_json::to_string(&m).unwrap();
             let back: ModuleId = serde_json::from_str(&s).unwrap();

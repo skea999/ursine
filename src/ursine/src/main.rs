@@ -5,6 +5,7 @@
 //! JSON-lines protocol defined in `ursine-api`.
 
 #![allow(unreachable_pub)] // binary crate: no library surface
+mod aide;
 mod app;
 mod apparmor;
 mod auditd;
