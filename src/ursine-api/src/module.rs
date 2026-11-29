@@ -56,6 +56,8 @@ pub enum ModuleId {
     Fail2ban,
     /// File integrity baseline through the `aide` CLI (SPEC-aide).
     Aide,
+    /// lynis security conformance report (SPEC-lynis).
+    Lynis,
 }
 
 impl ModuleId {
@@ -87,6 +89,7 @@ impl ModuleId {
             Self::Auditd => "auditd",
             Self::Fail2ban => "fail2ban",
             Self::Aide => "aide",
+            Self::Lynis => "lynis",
         }
     }
 }
@@ -131,6 +134,7 @@ mod tests {
             ModuleId::Auditd,
             ModuleId::Fail2ban,
             ModuleId::Aide,
+            ModuleId::Lynis,
         ] {
             let s = serde_json::to_string(&m).unwrap();
             let back: ModuleId = serde_json::from_str(&s).unwrap();

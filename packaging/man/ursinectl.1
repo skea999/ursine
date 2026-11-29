@@ -322,6 +322,16 @@ the aide CLI: the baseline is read from
 aide_check runs a job and reports changes without failing it; aide_update
 replaces the baseline after confirmation (\fB\-\-yes\fR) and keeps one backup copy.
 .TP
+.B lynis
+lynis_report, lynis_audit. \fBlynis_report\fR parses
+.I /var/log/lynis-report.dat
+(hardening index, warnings, suggestions; a missing report is an answer, not
+an error). \fBlynis_audit\fR starts
+.B lynis audit system \-\-quick
+as a job and answers its job id; it rewrites the report and log and asks for
+no \fB\-\-yes\fR. Requires
+.BR lynis .
+.TP
 .B booster
 booster_config_get, booster_config_set, booster_regenerate. Edits
 .I /etc/booster.yaml

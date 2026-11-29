@@ -128,6 +128,7 @@ MODULES (wire name; short alias in parentheses):
   fail2ban            fail2ban_status, fail2ban_ban, fail2ban_unban,
                       fail2ban_settings, fail2ban_set_settings
   aide                aide_status, aide_check, aide_update, aide_init
+  lynis               lynis_report, lynis_audit
 
 EXAMPLES:
   ursinectl system status

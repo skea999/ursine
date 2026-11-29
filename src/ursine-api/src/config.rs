@@ -131,6 +131,9 @@ pub struct ModulesConfig {
     /// File integrity management (SPEC-aide).
     #[serde(default)]
     pub aide: TriState,
+    /// lynis security report (SPEC-lynis).
+    #[serde(default)]
+    pub lynis: TriState,
 }
 
 impl Default for ModulesConfig {
@@ -157,6 +160,7 @@ impl Default for ModulesConfig {
             auditd: TriState::Auto,
             fail2ban: TriState::Auto,
             aide: TriState::Auto,
+            lynis: TriState::Auto,
         }
     }
 }

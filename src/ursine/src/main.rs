@@ -19,6 +19,7 @@ mod firewall;
 mod home;
 mod login;
 mod logs;
+mod lynis;
 mod network;
 mod niri;
 mod package_ui;

@@ -34,6 +34,7 @@ enum Panel {
     Auditd,
     Fail2ban,
     Aide,
+    Lynis,
     Theming,
     Logs,
     Crontab,
@@ -192,6 +193,13 @@ const MODULES: &[ModuleEntry] = &[
         any: false,
         panel: Some(Panel::Aide),
     },
+    ModuleEntry {
+        title: "Security report",
+        module: Some(ModuleId::Lynis),
+        requires: &[Capability::Lynis],
+        any: false,
+        panel: Some(Panel::Lynis),
+    },
 ];
 
 impl HomeState {
@@ -280,7 +288,8 @@ impl HomeState {
                 | Panel::Apparmor
                 | Panel::Auditd
                 | Panel::Fail2ban
-                | Panel::Aide,
+                | Panel::Aide
+                | Panel::Lynis,
             ) => {
                 let available = !Self::is_manually_off(entry, modules)
                     && if entry.any {
@@ -315,6 +324,7 @@ impl HomeState {
                     Some(Panel::Auditd) => Message::OpenAuditd,
                     Some(Panel::Fail2ban) => Message::OpenFail2ban,
                     Some(Panel::Aide) => Message::OpenAide,
+                    Some(Panel::Lynis) => Message::OpenLynis,
                     None => unreachable!(),
                 };
                 let open = button::text("Open").on_press_maybe(available.then_some(open_message));
@@ -362,6 +372,7 @@ pub(crate) fn module_mode(modules: &ModulesConfig, module: ModuleId) -> TriState
         ModuleId::Auditd => modules.auditd,
         ModuleId::Fail2ban => modules.fail2ban,
         ModuleId::Aide => modules.aide,
+        ModuleId::Lynis => modules.lynis,
         // Log viewer: read-only, always auto (no switch).
         ModuleId::Logs | ModuleId::System | ModuleId::Config | ModuleId::Capabilities => {
             TriState::Auto

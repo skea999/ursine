@@ -20,6 +20,7 @@
   task: "System audit" GUI screen and `ursinectl auditd` actions.
 
 - **`aide` module: file integrity** (`ursine-api`, `ursine-core`, `ursine`, `ursinectl`): status of the AIDE baseline, check, create and update as jobs in the terminal box, with baseline replacement behind confirmation and one rotated backup (SPEC-aide). Capability `Aide` (fix `apk add aide`).
+- **Security report** (`lynis` module, SPEC-lynis): the last Lynis report (hardening index, warnings, suggestions) on a new "Security report" screen, a "Run audit now" button that streams the quick audit into the job dialog, and the `lynis_report` and `lynis_audit` actions in `ursinectl` and the daemon.
 - **Read-only credentials and client identity** (`ursine-api`, `ursine-core`,
   `ursinectl`, GUI): the `auth` handshake takes optional `read_only` and
   `client` fields, the daemon keeps both on the RAM-only session, and

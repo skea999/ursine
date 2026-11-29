@@ -517,6 +517,18 @@ Read-only: nothing is changed, so no `--yes` is needed.
 - `limit` is 1 to 1000 (default 200); the newest matches are kept.
 - Needs `auditctl`, `ausearch` and `aureport` (`apk add audit`).
 
+### lynis
+
+`lynis_report` reads the last report (`/var/log/lynis-report.dat`) and
+answers the hardening index, the Lynis version, the test count, the finish
+time, and the warnings and suggestions (test ID, text, detail, solution). A
+missing report is `exists: false`, not an error. `lynis_audit` starts
+`lynis audit system --quick --no-colors --cronjob` as a job and answers
+its `job_id`; follow the output with `job_output`. The audit rewrites the
+report and its log, so it is a mutation, but it asks for no `--yes`
+(SPEC-lynis). Requires `lynis` (`apk add lynis`; on Alpine 3.24 that
+package is in the `@edge` testing repository only).
+
 ## Target users
 
 The `--as-user` option:

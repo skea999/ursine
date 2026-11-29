@@ -415,6 +415,26 @@ Spec: `docs/specs/SPEC-aide.md`.
 - Capability `Aide` (fix `apk add aide`, see the packaging note in the spec);
   parity same task: GUI "File integrity" screen + `ursinectl aide …` + docs/man.
 
+### lynis (security report) — decision 2026-11-29
+
+Owner decision (2026-11-29): integrate the FeralOS "complete security" stack
+into Ursine, one module per tool. This is the Lynis module; spec:
+`docs/specs/SPEC-lynis.md`.
+
+- [x] Required: `lynis_report` (parse `/var/log/lynis-report.dat`: hardening
+  index, Lynis version, test count, finish time, warnings and suggestions;
+  a missing report is `exists: false`) and `lynis_audit` (`lynis audit
+  system --quick --no-colors --cronjob` as a daemon job; no confirmation).
+- [x] Capability `Lynis` (binary in `/usr/bin`, `/usr/sbin`, `/usr/local/bin`
+  or `/bin`), fix hint `apk add lynis`, module switch `[modules] lynis`.
+- [x] Parity in the same task: GUI "Security report" screen with the
+  hardening index, both lists and "Run audit now" (output in the shared job
+  dialog), `ursinectl lynis …`, guide and man page.
+- Deferred: scheduling (FeralOS runs the daily cron itself), full audits,
+  Lynis custom profile editing, cron management (stays in Services).
+- Open: `apk add lynis` only resolves from the `@edge` testing repository on
+  Alpine 3.24; the owner decides the fix hint (SPEC-lynis, Known gap).
+
 ### Optional v2 candidates
 
 Not required by the intent table but compatible:

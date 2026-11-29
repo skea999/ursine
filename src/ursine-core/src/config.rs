@@ -95,6 +95,7 @@ pub const fn configurable_module(module: ModuleId) -> Option<&'static str> {
         ModuleId::Auditd => Some("auditd"),
         ModuleId::Fail2ban => Some("fail2ban"),
         ModuleId::Aide => Some("aide"),
+        ModuleId::Lynis => Some("lynis"),
         // Log viewer: read-only, always on (no module switch).
         ModuleId::System | ModuleId::Config | ModuleId::Capabilities | ModuleId::Logs => None,
     }
@@ -343,7 +344,8 @@ pub fn render_template(caps: &[CapabilityReport]) -> String {
     out.push_str("tracee = \"auto\"\n");
     out.push_str("auditd = \"auto\"\n");
     out.push_str("fail2ban = \"auto\"\n");
-    out.push_str("aide = \"auto\"\n\n");
+    out.push_str("aide = \"auto\"\n");
+    out.push_str("lynis = \"auto\"\n\n");
 
     out.push_str("[updates]\n");
     out.push_str("# check for package updates when a manager screen opens\n");
