@@ -75,6 +75,7 @@ ursinectl [--json] [--yes] [--as-user U] [--config PATH] \
   package-progress rule: terminal text, no percentage), then exits with the
   job's exit code. CLI jobs live under `/run/ursinectl/jobs` (never the
   daemon's `/run/ursine/jobs` — the registry purges its dir at startup).
+  A non-zero exit also prints `job failed: <reason>` on stderr, the reason being `not_found`, `unfree`, `network`, `disk_full` or `other`.
 - Destructive actions (removals, deletes, rollbacks, gc, restore-apply,
   crontab set, theme apply, …): `--yes` required (CLI equivalent of the GUI
   confirmation); without it, refuse with the action name and exit 2.

@@ -47,7 +47,7 @@ pub use disk::{Disk, DiskView, DISK_FSTYPES};
 pub use envelope::{Request, RequestBody, Response, ResponseBody, PROTOCOL_VERSION};
 pub use error::{ApiError, ErrorCode};
 pub use firewall::{FirewallStatus, FirewallZone};
-pub use job::{JobOutput, JobStarted, JobStatus};
+pub use job::{JobFailure, JobOutput, JobStarted, JobStatus};
 pub use logs::{
     default_log_lines, default_log_search_limit, max_log_lines, LogChunk, LogCursor, LogFile,
     LogHit, LogSearchResult,

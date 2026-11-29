@@ -51,6 +51,14 @@
   tell "log in again without `read_only`" from "not allowed at all" only by
   reading the fix text. `ErrorCode::ReadOnly` (wire name `read_only`) now
   carries the read-only scope refusal, same exit status as before (#40).
+- **A failed package job says why** (`ursine-api`, `ursine-core`, `ursinectl`,
+  GUI): `job_output` answers `failure` (`not_found`, `unfree`, `network`,
+  `disk_full` or `other`) when a job exits non-zero, classified from the end
+  of its log by one pure function; the audit line names the reason; `install_apk`
+  refuses a name the apk index does not list with `not_found` and a `fix`
+  naming `search_apk`, before any job starts; the GUI shows the reason in
+  plain words under the job output and `ursinectl` prints `job failed: <reason>`
+  on stderr (#47)
 - **The log list no longer offers files the reader refuses**: `list_logs`
   answered 50 files on a FeralOS install, among them the binary records
   `btmp`, `wtmp` and `lastlog`, and reading one answered `not a text log

@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use ursine_api::{ApiError, ErrorCode, JobOutput, JobStarted, JobStatus, ModuleId, Principal};
+use ursine_api::{
+    ApiError, ErrorCode, JobFailure, JobOutput, JobStarted, JobStatus, ModuleId, Principal,
+};
 
 use crate::audit::{AuditLog, Outcome};
 use crate::clock::Clock;
@@ -125,6 +127,8 @@ struct JobEntry {
     as_user: Option<String>,
     created_millis: u64,
     finished_millis: Option<u64>,
+    /// Set only for a finished job whose exit code is non-zero.
+    failure: Option<JobFailure>,
     path: PathBuf,
     sink: Arc<JobSink>,
 }
@@ -171,7 +175,7 @@ impl Inner {
                 // and the client's poll loop both terminate.
                 let error = ApiError::internal("job worker stopped without an exit status");
                 entry.sink.append_line(&format!("error: {}", error.message));
-                if let Some(record) = complete(entry, &id, &Err(error), &*self.clock) {
+                if let Some(record) = complete(entry, &id, &Err(error), None, &*self.clock) {
                     swept.audits.push(record);
                 }
             }
@@ -227,28 +231,33 @@ impl CompletionAudit {
 /// Mark a job finished under the registry lock; returns the audit record to
 /// write once the lock is released. Returns `None` when the job already
 /// finished (late worker after a lost-sweep) so one job is never audited twice.
+///
+/// `failure` is the classified reason for a non-zero exit; it is ignored for
+/// a zero exit and for a worker that returned `Err`.
 fn complete(
     entry: &mut JobEntry,
     id: &str,
     result: &Result<i32, ApiError>,
+    failure: Option<JobFailure>,
     clock: &dyn Clock,
 ) -> Option<CompletionAudit> {
     if entry.finished_millis.is_some() {
         return None;
     }
-    let (exit_code, outcome) = match result {
+    let (exit_code, failure, outcome) = match result {
+        Ok(0) => (Some(0), None, Outcome::Ok),
         Ok(code) => {
-            let outcome = if *code == 0 {
-                Outcome::Ok
-            } else {
-                Outcome::Err {
-                    code: ErrorCode::Internal,
-                    message: format!("job {id} exited {code}"),
-                }
+            // A non-zero exit always carries a reason; `other` is the honest
+            // answer when the caller could not classify the log.
+            let failure = failure.unwrap_or(JobFailure::Other);
+            let outcome = Outcome::Err {
+                code: failure_code(failure),
+                message: format!("job {id} exited {code} ({})", failure.as_str()),
             };
-            (Some(*code), outcome)
+            (Some(*code), Some(failure), outcome)
         }
         Err(error) => (
+            None,
             None,
             Outcome::Err {
                 code: error.code,
@@ -258,6 +267,7 @@ fn complete(
     };
     entry.status = JobStatus::Done;
     entry.exit_code = exit_code;
+    entry.failure = failure;
     entry.finished_millis = Some(clock.now_millis());
     Some(CompletionAudit {
         principal: entry.principal.clone(),
@@ -266,6 +276,66 @@ fn complete(
         as_user: entry.as_user.clone(),
         outcome,
     })
+}
+
+/// Known causes, checked in order against the lowercased log tail. The needles
+/// are the lines the package managers print; the first match wins.
+const FAILURE_CAUSES: [(&str, JobFailure); 9] = [
+    ("unfree license", JobFailure::Unfree),
+    ("(no such package)", JobFailure::NotFound),
+    ("does not provide attribute", JobFailure::NotFound),
+    ("cannot find flake", JobFailure::NotFound),
+    ("no space left on device", JobFailure::DiskFull),
+    ("could not resolve host", JobFailure::Network),
+    ("unable to download", JobFailure::Network),
+    ("network error", JobFailure::Network),
+    ("temporary error", JobFailure::Network),
+];
+
+/// Bytes read from the end of a job log to classify its failure. The decisive
+/// line sits at the end of the output, and the cap keeps the read bounded.
+const FAILURE_TAIL_BYTES: u64 = 64 * 1024;
+
+/// Classify a finished job from the text at the end of its log. One pure
+/// function, so the audit line, the poll answer and the CLI cannot disagree.
+fn classify_failure(log_tail: &str) -> JobFailure {
+    let text = log_tail.to_ascii_lowercase();
+    FAILURE_CAUSES
+        .iter()
+        .find(|(needle, _)| text.contains(needle))
+        .map_or(JobFailure::Other, |(_, failure)| *failure)
+}
+
+/// The last `FAILURE_TAIL_BYTES` of a job log as lossy UTF-8. An unreadable
+/// log yields empty text, which classifies as `other`.
+fn read_log_tail(path: &Path) -> String {
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return String::new();
+    };
+    let Ok(len) = file.metadata().map(|meta| meta.len()) else {
+        return String::new();
+    };
+    if file
+        .seek(SeekFrom::Start(len.saturating_sub(FAILURE_TAIL_BYTES)))
+        .is_err()
+    {
+        return String::new();
+    }
+    let mut buf = Vec::new();
+    if file.read_to_end(&mut buf).is_err() {
+        return String::new();
+    }
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
+/// Audit code for a failed job. The reason decides it, so the audit log shows
+/// a missing package as `not_found` instead of a bare `internal`.
+fn failure_code(failure: JobFailure) -> ErrorCode {
+    match failure {
+        JobFailure::NotFound => ErrorCode::NotFound,
+        JobFailure::Network => ErrorCode::Unavailable,
+        JobFailure::Unfree | JobFailure::DiskFull | JobFailure::Other => ErrorCode::Internal,
+    }
 }
 
 /// Job registry: cheap to clone, shared across handlers and worker tasks.
@@ -383,6 +453,7 @@ impl JobRegistry {
                 return Err(error);
             }
         };
+        let log_path = inner.dir.join(format!("{id}.log"));
         jobs.insert(
             id.clone(),
             JobEntry {
@@ -394,7 +465,8 @@ impl JobRegistry {
                 as_user: as_user.map(str::to_string),
                 created_millis: inner.clock.now_millis(),
                 finished_millis: None,
-                path: inner.dir.join(format!("{id}.log")),
+                failure: None,
+                path: log_path.clone(),
                 sink: Arc::clone(&sink),
             },
         );
@@ -404,16 +476,23 @@ impl JobRegistry {
         let task_id = id.clone();
         let task_sink = Arc::clone(&sink);
         let monitor_inner = Arc::clone(&inner);
+        let task_log = log_path;
         let handle = tokio::spawn(async move {
             let result = run(task_sink).await;
             if let Err(error) = &result {
                 // Surface the failure in the terminal log the user is watching.
                 sink.append_line(&format!("error: {}", error.message));
             }
+            // Classify before the registry lock: reading the log tail is file
+            // I/O that polls must not wait behind.
+            let failure = match &result {
+                Ok(code) if *code != 0 => Some(classify_failure(&read_log_tail(&task_log))),
+                _ => None,
+            };
             let record = {
                 let mut jobs = inner.jobs.lock().unwrap_or_else(PoisonError::into_inner);
                 jobs.get_mut(&task_id)
-                    .and_then(|entry| complete(entry, &task_id, &result, &*inner.clock))
+                    .and_then(|entry| complete(entry, &task_id, &result, failure, &*inner.clock))
             };
             if let Some(record) = record {
                 record.record(&inner.audit);
@@ -439,6 +518,7 @@ impl JobRegistry {
                             entry,
                             &monitor_id,
                             &Err(ApiError::internal(message)),
+                            None,
                             &*monitor_inner.clock,
                         )
                     }
@@ -471,6 +551,7 @@ impl JobRegistry {
             (
                 entry.status,
                 entry.exit_code,
+                entry.failure,
                 entry.path.clone(),
                 entry.sink.truncated(),
                 entry.principal.clone(),
@@ -478,7 +559,7 @@ impl JobRegistry {
         });
         drop(jobs);
         inner.apply_swept(swept);
-        let Some((status, exit_code, path, truncated, owner)) = snapshot else {
+        let Some((status, exit_code, failure, path, truncated, owner)) = snapshot else {
             return Err(ApiError::new(ErrorCode::NotFound, "unknown job"));
         };
         if owner.origin != caller.origin || owner.user != caller.user {
@@ -516,6 +597,7 @@ impl JobRegistry {
             offset: offset.saturating_add(consumed),
             status,
             exit_code,
+            failure,
             truncated,
         })
     }
@@ -807,5 +889,137 @@ mod tests {
         assert_eq!(out.status, JobStatus::Done);
         assert!(out.exit_code.is_none());
         assert!(out.lines.contains("job worker failed"), "{}", out.lines);
+    }
+
+    /// Lines the package managers print for each cause. The Nix and apk
+    /// texts are the ones from the issue's real job logs.
+    #[test]
+    fn classify_failure_reads_each_known_cause() {
+        let cases = [
+            (
+                "error: Refusing to evaluate package 'vscode-1.119.0' in /nix/store/imzdrf1nv73hhsfkc1w7rs80rv9k1l71-source/pkgs/applications/editors/vscode/vscode.nix:106 because it has an unfree license (‘unfree’)\n",
+                JobFailure::Unfree,
+            ),
+            (
+                "ERROR: unable to select packages:\n  vscode (no such package):\n",
+                JobFailure::NotFound,
+            ),
+            (
+                "error: flake 'github:NixOS/nixpkgs' does not provide attribute 'packages.x86_64-linux.nope'\n",
+                JobFailure::NotFound,
+            ),
+            (
+                "error: cannot find flake 'flake:nope' in the flake registries\n",
+                JobFailure::NotFound,
+            ),
+            ("ERROR: No space left on device\n", JobFailure::DiskFull),
+            (
+                "fetch: Could not resolve host: dl-cdn.alpinelinux.org\n",
+                JobFailure::Network,
+            ),
+            ("error: unable to download 'https://cache.nixos.org/x'\n", JobFailure::Network),
+            ("error: network error: connection reset\n", JobFailure::Network),
+            ("ERROR: temporary error (try again later)\n", JobFailure::Network),
+            (
+                "error: builder for '/nix/store/abc-foo.drv' failed with exit code 1\n",
+                JobFailure::Other,
+            ),
+            ("", JobFailure::Other),
+        ];
+        for (log, expected) in cases {
+            assert_eq!(classify_failure(log), expected, "log: {log:?}");
+        }
+    }
+
+    /// Poll the audit file until a line holding `needle` appears. The audit
+    /// line is written after `status` turns `done`, so reading it right after
+    /// `wait_done` would race.
+    async fn audit_line_containing(path: &Path, needle: &str) -> String {
+        for _ in 0..400 {
+            if let Ok(text) = std::fs::read_to_string(path) {
+                if let Some(line) = text.lines().find(|line| line.contains(needle)) {
+                    return line.to_string();
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        panic!("no audit line containing {needle}");
+    }
+
+    #[tokio::test]
+    async fn failed_job_audit_and_poll_carry_the_typed_reason() {
+        // (test name, the line the worker prints, exit code, failure, audit code)
+        let cases = [
+            (
+                "unfree",
+                "error: Refusing to evaluate package 'vscode-1.119.0' because it has an unfree license",
+                1,
+                JobFailure::Unfree,
+                "internal",
+            ),
+            (
+                "missing",
+                "ERROR: unable to select packages:\n  vscode (no such package):",
+                1,
+                JobFailure::NotFound,
+                "not_found",
+            ),
+            (
+                "net",
+                "fetch: Could not resolve host: dl-cdn.alpinelinux.org",
+                1,
+                JobFailure::Network,
+                "unavailable",
+            ),
+        ];
+        for (name, line, code, failure, audit_code) in cases {
+            let (jobs, _clock) = registry(&format!("reason-{name}"));
+            let started = jobs
+                .start(
+                    ModuleId::PackagesApk,
+                    "install_apk",
+                    &principal(),
+                    None,
+                    move |sink| async move {
+                        sink.append_line(line);
+                        Ok(code)
+                    },
+                )
+                .unwrap();
+            let out = wait_done(&jobs, &started.job_id).await;
+            assert_eq!(out.failure, Some(failure), "{name}");
+            assert_eq!(out.exit_code, Some(code), "{name}");
+
+            let audit = std::env::temp_dir()
+                .join(format!("ursine-jobs-reason-{name}-{}", std::process::id()))
+                .join("audit.jsonl");
+            let needle = format!(
+                "job {} exited {code} ({})",
+                started.job_id,
+                failure.as_str()
+            );
+            let record = audit_line_containing(&audit, &needle).await;
+            assert!(
+                record.contains(&format!("\"code\":\"{audit_code}\"")),
+                "{name}: {record}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn successful_job_has_no_failure() {
+        let (jobs, _clock) = registry("no-failure");
+        let out = run_worker(
+            &jobs,
+            ModuleId::PackagesApk,
+            "install_apk",
+            |sink| async move {
+                sink.append_line("ERROR: no such package");
+                Ok(0)
+            },
+        )
+        .await;
+        assert_eq!(out.exit_code, Some(0));
+        assert!(out.failure.is_none());
     }
 }

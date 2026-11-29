@@ -120,7 +120,13 @@ pub async fn stream_job(
                 if poll.truncated {
                     eprintln!("note: job output truncated at the log size cap");
                 }
-                return Ok(poll.exit_code.unwrap_or(1));
+                let code = poll.exit_code.unwrap_or(1);
+                if code != 0 {
+                    if let Some(failure) = poll.failure {
+                        eprintln!("job failed: {}", failure.as_str());
+                    }
+                }
+                return Ok(code);
             }
         }
     }

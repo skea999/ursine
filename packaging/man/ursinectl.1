@@ -384,6 +384,15 @@ Package mutations answer with a job id; the CLI streams the job log to
 stdout as plain terminal text (never a percentage bar) and exits with the
 job's exit code. CLI job logs live under
 .IR /run/ursine/cli-jobs .
+A non-zero exit also prints
+.B job failed: <reason>
+on stderr, where the reason is
+.BR not_found ,
+.BR unfree ,
+.BR network ,
+.BR disk_full
+or
+.BR other .
 .SH EXIT STATUS
 .TP
 .B 0

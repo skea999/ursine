@@ -14,7 +14,7 @@ center as the Nix store. Both backends are capability-gated and audited.
 | `list_apk_repositories` | parse `/etc/apk/repositories` PLUS every regular file in `/etc/apk/repositories.d/` (`[@tag] url`); the row `label` is built daemon-side (`@tag`, else the path identity) |
 | `add_apk_repository` | upsert the line + `apk update` (atomic write + backup) |
 | `remove_apk_repository` | drop the line + `apk update` (atomic write + backup) |
-| `install_apk` | `apk add <package>` (progress via job log) |
+| `install_apk` | `apk search -e <package>` first: a name the index does not list answers `not_found` with a `fix` naming `search_apk`; a listed name runs `apk add <package>` (progress via job log) |
 | `remove_apk` | `apk del <package>` |
 | `upgrade_apk` | `apk upgrade` (progress via job log) |
 | `upgrade_apk_package` | `apk info -e <package>` first: absent answers `not_found` with a `fix`; installed runs `apk upgrade <package>` (never `apk add`, which re-solves the world file and can drop packages it does not name) |

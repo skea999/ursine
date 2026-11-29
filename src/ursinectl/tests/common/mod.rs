@@ -325,7 +325,7 @@ pub const SAMPLES: &[Sample] = &[
         action: "install_apk",
         pairs: &[("package", "ursine-no-such-pkg-xyz")],
         destructive: false,
-        dispatch: Dispatch::Ok,
+        dispatch: Dispatch::Any,
     },
     Sample {
         module: ursine_api::ModuleId::PackagesApk,

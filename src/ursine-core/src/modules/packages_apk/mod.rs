@@ -84,6 +84,13 @@ pub async fn handle(action: &Action, ctx: &ModuleCtx<'_>) -> Result<serde_json::
         }
         Action::InstallApk { package } => {
             validate_package(package)?;
+            // A name the index does not list would only fail inside the job,
+            // after the caller already got an accepted answer. Refuse it here.
+            // Nix has no such check: evaluating a package can take minutes.
+            let listing = run(&["search", "-e", package]).await?;
+            if !listed_exactly(&listing, package) {
+                return Err(unknown_package(package));
+            }
             start_job(ctx, "install_apk", &["add", package], true)
         }
         Action::UpgradeApkPackage { package } => {
@@ -594,6 +601,27 @@ fn upgrade_plan(package: &str, installed: bool) -> Result<Vec<&str>, ApiError> {
     Ok(vec!["upgrade", package])
 }
 
+/// Whether an `apk search -e` listing names `package` exactly. Each line is
+/// `name-version - description`; the name is compared whole, so `vsc` does not
+/// match `vscode`.
+fn listed_exactly(listing: &str, package: &str) -> bool {
+    listing.lines().any(|line| {
+        let id = line.split_once(" - ").map_or(line, |(id, _)| id);
+        split_id(id.trim()).0 == package
+    })
+}
+
+/// The answer for an install name the index does not list.
+fn unknown_package(package: &str) -> ApiError {
+    ApiError::new(
+        ursine_api::ErrorCode::NotFound,
+        format!("apk package {package} is not in the package index"),
+    )
+    .with_fix(format!(
+        "find the exact name with search_apk, then install that name instead of {package}"
+    ))
+}
+
 /// Whether `apk info -e <pkg>` reports the package installed. apk exits 1 for
 /// "not installed", which is an answer; any other failure is the tool itself
 /// and is surfaced instead of being read as "absent".
@@ -1011,5 +1039,29 @@ mod tests {
             split_id("niri-portalsconf-25.11-r2"),
             ("niri-portalsconf".into(), "25.11-r2".into())
         );
+    }
+
+    #[test]
+    fn exact_listing_matches_the_whole_name_only() {
+        let listing = "vscode-cli-1.0-r0 - cli\nvscode-1.2.3-r0 - editor\n";
+        assert!(listed_exactly(listing, "vscode"));
+        assert!(listed_exactly(listing, "vscode-cli"));
+        assert!(!listed_exactly(listing, "vsc"));
+        assert!(!listed_exactly(listing, "code"));
+    }
+
+    #[test]
+    fn empty_listing_means_no_such_package() {
+        assert!(!listed_exactly("", "vscode"));
+        assert!(!listed_exactly("\n", "vscode"));
+    }
+
+    #[test]
+    fn unknown_install_name_is_refused_with_a_search_fix() {
+        let error = unknown_package("vscod");
+        assert_eq!(error.code, ursine_api::ErrorCode::NotFound);
+        assert!(error.message.contains("vscod"), "{}", error.message);
+        let fix = error.fix.as_deref().unwrap_or_default();
+        assert!(fix.contains("search_apk"), "{fix}");
     }
 }

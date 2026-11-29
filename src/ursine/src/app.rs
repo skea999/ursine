@@ -5,9 +5,9 @@ use cosmic::{Element, Task};
 use ursine_api::{
     validate_installable, Action, ApiError, ApkPackage, ApparmorCheck, ApparmorOutput,
     ApparmorProfileFile, ApparmorView, BoosterConfig, BoosterRegenerateReport, Capability,
-    CapabilityReport, CrontabView, ErrorCode, FlatpakInfo, FlatpakPackage, JobOutput, JobStatus,
-    LogChunk, LogCursor, LogFile, LogSearchResult, ModuleId, SessionToken, ThemeApplyReport,
-    ThemeSnapshot, ThemingStatus, TriState, UpdatesAuto,
+    CapabilityReport, CrontabView, ErrorCode, FlatpakInfo, FlatpakPackage, JobFailure, JobOutput,
+    JobStatus, LogChunk, LogCursor, LogFile, LogSearchResult, ModuleId, SessionToken,
+    ThemeApplyReport, ThemeSnapshot, ThemingStatus, TriState, UpdatesAuto,
 };
 
 use crate::apparmor::{ApparmorOp, ApparmorQuery, ApparmorState};
@@ -69,6 +69,8 @@ pub struct JobView {
     pub buffer: String,
     pub status: JobStatus,
     pub exit_code: Option<i32>,
+    /// Why the job failed, once the daemon has classified it.
+    pub failure: Option<JobFailure>,
     pub truncated: bool,
     /// Polling stopped on an error: keep the captured output on screen and
     /// offer Close, but never chain another poll (offset cannot resync).
@@ -3842,6 +3844,7 @@ impl App {
             buffer: String::new(),
             status: JobStatus::Running,
             exit_code: None,
+            failure: None,
             truncated: false,
             detached: false,
         });
@@ -3938,6 +3941,7 @@ impl App {
             job.offset = out.offset;
             job.status = out.status;
             job.exit_code = out.exit_code;
+            job.failure = out.failure;
             job.truncated = out.truncated;
             job.status
         };
@@ -7259,6 +7263,9 @@ fn job_panel(job: &JobView) -> Element<'_, Message> {
     if job.truncated {
         items.push(text("Output truncated at the 1 MiB job log limit.").into());
     }
+    if let Some(failure) = job.failure {
+        items.push(text(failure_sentence(failure)).into());
+    }
     if job.status == JobStatus::Done || job.detached {
         items.push(
             row(vec![button::suggested("Close")
@@ -7269,6 +7276,19 @@ fn job_panel(job: &JobView) -> Element<'_, Message> {
         );
     }
     column(items).spacing(8).into()
+}
+
+/// The plain sentence shown under a failed job's output, one per reason.
+fn failure_sentence(failure: JobFailure) -> &'static str {
+    match failure {
+        JobFailure::NotFound => "Failed: the package does not exist.",
+        JobFailure::Unfree => {
+            "Failed: the package has an unfree license and this machine does not allow it."
+        }
+        JobFailure::Network => "Failed: the network or a download failed. Try again later.",
+        JobFailure::DiskFull => "Failed: the disk is full.",
+        JobFailure::Other => "Failed: read the output above for the cause.",
+    }
 }
 
 /// Render a failed `niri validate` response: one line per structured
@@ -7337,6 +7357,21 @@ fn friendly(error: &ApiError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_failure_reason_has_a_plain_sentence() {
+        assert_eq!(
+            failure_sentence(JobFailure::NotFound),
+            "Failed: the package does not exist."
+        );
+        assert_eq!(
+            failure_sentence(JobFailure::Unfree),
+            "Failed: the package has an unfree license and this machine does not allow it."
+        );
+        assert!(failure_sentence(JobFailure::Network).starts_with("Failed:"));
+        assert!(failure_sentence(JobFailure::DiskFull).starts_with("Failed:"));
+        assert!(failure_sentence(JobFailure::Other).starts_with("Failed:"));
+    }
 
     #[test]
     fn width_classes_cover_the_breakpoints() {

@@ -569,6 +569,8 @@ Mutations that answer `{"job_id": …}` are followed automatically: the CLI
 streams the job log to **stdout as terminal text** (never a percentage
 bar, per the binding package-progress rule) and exits with the job's exit
 code.
+When the job exits non-zero, stderr also carries `job failed: <reason>`, where the
+reason is `not_found`, `unfree`, `network`, `disk_full` or `other`.
 
 ```console
 $ sudo ursinectl apk remove_apk package=oldpkg --yes
