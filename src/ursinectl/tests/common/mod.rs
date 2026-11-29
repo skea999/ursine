@@ -84,6 +84,22 @@ pub const SAMPLES: &[Sample] = &[
         destructive: false,
         dispatch: Dispatch::Skip,
     },
+    // Read-only: the answer depends on this container's /etc and zoneinfo
+    // tree, so any typed answer is accepted; the fixtures prove the content.
+    Sample {
+        module: ursine_api::ModuleId::System,
+        action: "system_identity",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Any,
+    },
+    Sample {
+        module: ursine_api::ModuleId::System,
+        action: "list_timezones",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Any,
+    },
     // -- config --
     // init/set_module_switch write a real file: dedicated tests use a
     // scratch config path, this shared daemon has none.
@@ -1315,6 +1331,8 @@ pub const ALL_ACTIONS: &[&str] = &[
     "set_scanner_device",
     "set_scanner_discovery",
     "set_timezone",
+    "system_identity",
+    "list_timezones",
     "set_update_auto",
     "set_wifi_enabled",
     "stats",

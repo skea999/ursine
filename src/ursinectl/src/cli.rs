@@ -58,7 +58,8 @@ USAGE: sudo ursinectl [--json] [--yes] [--read-only] [--as-user USER] \\
 
 MODULES (wire name; short alias in parentheses):
   system              status, job_output, reboot, poweroff,
-                      set_hostname, set_timezone
+                      set_hostname, set_timezone, system_identity,
+                      list_timezones
   config              init, get_config, set_module_switch,
                       set_update_auto
   capabilities(caps)  list, refresh

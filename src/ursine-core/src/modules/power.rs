@@ -1,5 +1,6 @@
 //! power — machine power state and identity: `reboot`, `poweroff`,
-//! `set_hostname`, `set_timezone` (SPEC-system).
+//! `set_hostname`, `set_timezone`, and the read-only `system_identity` and
+//! `list_timezones` (SPEC-system).
 //!
 //! The init owns the shutdown. `FeralOS` boots dinit, where the `BusyBox`
 //! `reboot` and `poweroff` applets return without doing anything while
@@ -12,6 +13,7 @@
 //! validate their payload first, because they need no `--yes` confirmation
 //! (a wrong host name or zone must be refused, not confirmed).
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -29,6 +31,16 @@ const TIMEZONE_FILE: &str = "/etc/timezone";
 const LOCALTIME_LINK: &str = "/etc/localtime";
 /// Tree the zone names are validated against.
 const ZONEINFO_ROOT: &str = "/usr/share/zoneinfo";
+/// The magic every compiled zone file starts with. Text files in the tree
+/// (`zone.tab`, `leapseconds`) do not, so they are never zones.
+const TZIF_MAGIC: &[u8; 4] = b"TZif";
+/// Top-level directories of the zoneinfo tree that hold copies of the zones
+/// rather than zones a person picks: the plain-name copies under `posix/` and
+/// `right/`.
+const ZONE_LIST_SKIP_DIRS: [&str; 2] = ["posix", "right"];
+/// Top-level files that are zone-shaped and compiled, but are an alias of
+/// another zone and not a name to pick.
+const ZONE_LIST_SKIP_FILES: [&str; 1] = ["posixrules"];
 /// A power call returns as soon as the init accepted it; the identity
 /// commands finish in milliseconds. Both budgets are generous for a machine
 /// that is already paging its services out.
@@ -81,6 +93,8 @@ pub async fn handle(action: &Action, ctx: &ModuleCtx<'_>) -> Result<serde_json::
         Action::PowerOff => power(PowerOp::PowerOff).await,
         Action::SetHostname { name } => set_hostname(&paths, name, copies).await,
         Action::SetTimezone { zone } => set_timezone(&paths, zone, copies).await,
+        Action::SystemIdentity => system_identity(&paths).await,
+        Action::ListTimezones => list_timezones(&paths).await,
         _ => Err(ApiError::invalid("action is not valid for module system")),
     }
 }
@@ -269,10 +283,104 @@ fn zone_file(root: &Path, zone: &str) -> Result<PathBuf, ApiError> {
     validate_zone_name(zone)?;
     let path = root.join(zone);
     match std::fs::metadata(&path) {
-        Ok(meta) if meta.is_file() => inside_tree(root, &path, zone),
+        Ok(meta) if meta.is_file() => {
+            let resolved = inside_tree(root, &path, zone)?;
+            if is_compiled_zone(&resolved) {
+                Ok(resolved)
+            } else {
+                Err(invalid_zone(zone, "is not a compiled zone file"))
+            }
+        }
         Ok(_) => Err(invalid_zone(zone, "is not a regular file")),
         Err(_) => Err(invalid_zone(zone, "is not in the zoneinfo tree")),
     }
+}
+
+/// Whether the file starts with the compiled-zone magic.
+fn is_compiled_zone(path: &Path) -> bool {
+    let mut head = [0_u8; 4];
+    std::fs::File::open(path)
+        .and_then(|mut file| file.read_exact(&mut head))
+        .is_ok()
+        && &head == TZIF_MAGIC
+}
+
+/// Every zone name `zone_file` accepts under `root`, sorted.
+///
+/// The walk only chooses which names to try; each candidate goes through
+/// `zone_file`, so the listing and `set_timezone` cannot disagree. Symlinked
+/// directories are not descended into, which keeps the walk finite.
+fn list_zones(root: &Path) -> Result<Vec<String>, ApiError> {
+    let mut zones = Vec::new();
+    collect_zones(root, "", &mut zones)?;
+    zones.sort();
+    Ok(zones)
+}
+
+/// Walk one directory of the tree, appending the zone names found below it.
+fn collect_zones(root: &Path, relative: &str, zones: &mut Vec<String>) -> Result<(), ApiError> {
+    let dir = root.join(relative);
+    let entries = std::fs::read_dir(&dir).map_err(|e| {
+        ApiError::unavailable(
+            format!("read {}: {e}", dir.display()),
+            "install the time zone data, `apk add tzdata`",
+        )
+    })?;
+    for entry in entries.flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        let name = if relative.is_empty() {
+            name
+        } else {
+            format!("{relative}/{name}")
+        };
+        if ZONE_LIST_SKIP_DIRS.contains(&name.as_str())
+            || ZONE_LIST_SKIP_FILES.contains(&name.as_str())
+        {
+            continue;
+        }
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            collect_zones(root, &name, zones)?;
+        } else if zone_file(root, &name).is_ok() {
+            zones.push(name);
+        }
+    }
+    Ok(())
+}
+
+/// The zone name a link target names inside `zoneinfo`, or `None` when the
+/// target lies outside the tree.
+fn zone_name_of(zoneinfo: &Path, target: &Path) -> Option<String> {
+    let name = target.strip_prefix(zoneinfo).ok()?.to_str()?;
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// Answer the host name and the time zone the local link names.
+async fn system_identity(paths: &PowerPaths) -> Result<serde_json::Value, ApiError> {
+    let paths = paths.clone();
+    crate::tooling::blocking("identity read", move || {
+        let hostname = std::fs::read_to_string(&paths.hostname).map_err(|e| {
+            ApiError::unavailable(
+                format!("read {}: {e}", paths.hostname.display()),
+                "write the machine name with `ursinectl system set_hostname name=<name>`",
+            )
+        })?;
+        // A link that is absent or outside the tree names no zone. The target
+        // file is not opened: the name is what the link records.
+        let timezone = std::fs::read_link(&paths.localtime)
+            .ok()
+            .and_then(|target| zone_name_of(&paths.zoneinfo, &target));
+        Ok(json!({ "hostname": hostname.trim(), "timezone": timezone }))
+    })
+    .await
+}
+
+/// Answer every zone name `set_timezone` accepts.
+async fn list_timezones(paths: &PowerPaths) -> Result<serde_json::Value, ApiError> {
+    let zoneinfo = paths.zoneinfo.clone();
+    let zones = crate::tooling::blocking("zone list", move || list_zones(&zoneinfo)).await?;
+    Ok(json!({ "zones": zones }))
 }
 
 /// Accept `path` only when its resolved target stays under `root`.
@@ -311,9 +419,8 @@ fn validate_zone_name(zone: &str) -> Result<(), ApiError> {
 
 /// One refusal, with the command that lists the valid answers.
 fn invalid_zone(zone: &str, why: &str) -> ApiError {
-    ApiError::invalid(format!("invalid time zone {zone:?}: {why}")).with_fix(
-        "list the valid names with `timedatectl list-timezones`, which are the files under /usr/share/zoneinfo",
-    )
+    ApiError::invalid(format!("invalid time zone {zone:?}: {why}"))
+        .with_fix("run `ursinectl system list_timezones` to see the accepted zones")
 }
 
 /// Point `/etc/localtime` at the zone and record the name in `/etc/timezone`;
@@ -562,6 +669,108 @@ mod tests {
             std::fs::read_link(&paths.localtime).unwrap(),
             paths.zoneinfo.join("UTC")
         );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn identity_reads_the_trimmed_host_name_and_the_linked_zone() {
+        let root = temp_root("identity-linked");
+        let paths = paths_under(&root);
+        zoneinfo_fixture(&root);
+        std::fs::write(&paths.hostname, "feral-box\n").unwrap();
+        install_timezone(&paths, "Europe/Rome", 2).await.unwrap();
+        let answer = system_identity(&paths).await.unwrap();
+        assert_eq!(
+            answer,
+            json!({ "hostname": "feral-box", "timezone": "Europe/Rome" })
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn identity_answers_a_null_zone_when_no_link_into_zoneinfo_exists() {
+        let root = temp_root("identity-unlinked");
+        let paths = paths_under(&root);
+        zoneinfo_fixture(&root);
+        std::fs::write(&paths.hostname, "feral-box").unwrap();
+        // No link at all: a machine whose zone was never set.
+        let absent = system_identity(&paths).await.unwrap();
+        assert_eq!(absent, json!({ "hostname": "feral-box", "timezone": null }));
+        // A link that points outside the tree names no zone.
+        std::os::unix::fs::symlink(root.join("hostname"), &paths.localtime).unwrap();
+        let outside = system_identity(&paths).await.unwrap();
+        assert_eq!(outside["timezone"], json!(null));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn zone_list_holds_only_compiled_zones_and_is_sorted() {
+        let root = temp_root("zone-list");
+        let zoneinfo = zoneinfo_fixture(&root);
+        std::fs::write(zoneinfo.join("zone.tab"), "# text").unwrap();
+        std::fs::write(zoneinfo.join("leapseconds"), "# text").unwrap();
+        std::fs::write(zoneinfo.join("posixrules"), "TZif2 fixture").unwrap();
+        std::fs::write(zoneinfo.join("UTC"), "TZif2 fixture").unwrap();
+        for copy in ["posix", "right"] {
+            std::fs::create_dir_all(zoneinfo.join(copy).join("Europe")).unwrap();
+            std::fs::write(
+                zoneinfo.join(copy).join("Europe").join("Rome"),
+                "TZif2 fixture",
+            )
+            .unwrap();
+        }
+        let zones = list_zones(&zoneinfo).unwrap();
+        assert!(zones.contains(&"Europe/Rome".to_string()), "{zones:?}");
+        assert!(zones.contains(&"UTC".to_string()), "{zones:?}");
+        assert!(zones.contains(&"Rome-link".to_string()), "{zones:?}");
+        for refused in [
+            "zone.tab",
+            "leapseconds",
+            "posixrules",
+            "Europe",
+            "posix/Europe/Rome",
+        ] {
+            assert!(
+                !zones.iter().any(|zone| zone == refused),
+                "{refused} listed"
+            );
+        }
+        assert!(
+            !zones.iter().any(|zone| zone.starts_with("right/")),
+            "{zones:?}"
+        );
+        let mut sorted = zones.clone();
+        sorted.sort();
+        assert_eq!(zones, sorted);
+        // Every listed name is one set_timezone accepts, because both answer
+        // from the same zone_file check.
+        for zone in &zones {
+            assert!(
+                zone_file(&zoneinfo, zone).is_ok(),
+                "{zone} must be accepted"
+            );
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn invalid_zone_fix_names_the_listing_action_not_timedatectl() {
+        let root = temp_root("zone-fix");
+        let zoneinfo = zoneinfo_fixture(&root);
+        let error = zone_file(&zoneinfo, "Mars/Base").unwrap_err();
+        let fix = error.fix.unwrap_or_default();
+        assert!(!fix.contains("timedatectl"), "{fix}");
+        assert!(fix.contains("ursinectl system list_timezones"), "{fix}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn list_timezones_answers_a_sorted_zones_array() {
+        let root = temp_root("list-answer");
+        let paths = paths_under(&root);
+        zoneinfo_fixture(&root);
+        let answer = list_timezones(&paths).await.unwrap();
+        assert_eq!(answer, json!({ "zones": ["Europe/Rome", "Rome-link"] }));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -94,6 +94,11 @@ audit log). Run `ursinectl --help` for the grouped list.
   `/usr/share/zoneinfo/<zone>` and write `/etc/timezone`. The name must be a
   regular file in the zoneinfo tree (`Europe/Rome`); `..` and an absolute
   path are refused.
+- `system_identity` — read the host name (`/etc/hostname`, trimmed) and the
+  time zone `/etc/localtime` names (`null` when the link is absent or points
+  outside the zoneinfo tree). Read-only, no `--yes`.
+- `list_timezones` — list every zone name `set_timezone` accepts, sorted;
+  the `posix/` and `right/` copies of the zones are left out. Read-only, no `--yes`.
 
 ### config
 

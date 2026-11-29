@@ -12,6 +12,12 @@
   `ursinectl --read-only` asks for that session, the GUI authenticates as
   `ursine-gui`, and the audit log records the client as `on_behalf_of`
   (#11).
+- **Read the host name, the time zone and the zone list** (`ursine-core`,
+  `ursine-api`, `ursinectl`): `system_identity` answers the trimmed host name
+  and the zone `/etc/localtime` names (`null` when the link is absent or
+  points outside the zoneinfo tree), and `list_timezones` answers every zone
+  name `set_timezone` accepts, sorted, from the same check that validates a
+  zone (#43).
 
 ### Fixed
 
@@ -19,6 +25,11 @@
   `ursine-core`, GUI): `get_network` profiles carry `ssid` for
   `802-11-wireless` profiles, and the Saved connections list shows
   `joins <SSID>` when it differs from the profile name (#44).
+- **The fix text for an invalid time zone names a command that exists on
+  FeralOS**: the refusal pointed at `timedatectl list-timezones`, a systemd
+  tool that FeralOS (dinit) does not ship; it now names
+  `ursinectl system list_timezones`, and `set_timezone` refuses a zone file
+  that does not start with the compiled zone magic `TZif` (#38).
 
 - **The log list no longer offers files the reader refuses**: `list_logs`
   answered 50 files on a FeralOS install, among them the binary records

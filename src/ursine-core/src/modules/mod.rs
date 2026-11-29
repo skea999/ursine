@@ -180,6 +180,8 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::PowerOff => "poweroff",
         Action::SetHostname { .. } => "set_hostname",
         Action::SetTimezone { .. } => "set_timezone",
+        Action::SystemIdentity => "system_identity",
+        Action::ListTimezones => "list_timezones",
         Action::GetConfig => "get_config",
         Action::SetModuleSwitch { .. } => "set_module_switch",
         Action::SetUpdateAuto { .. } => "set_update_auto",

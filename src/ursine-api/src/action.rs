@@ -87,6 +87,17 @@ pub enum Action {
         /// Zone name under `/usr/share/zoneinfo`, e.g. `Europe/Rome`.
         zone: String,
     },
+    /// Read the static host name and the system time zone.
+    ///
+    /// Answers `{"hostname", "timezone"}`: the trimmed `/etc/hostname`, and the
+    /// zone the `/etc/localtime` link names, or `null` when the link is absent
+    /// or points outside the zoneinfo tree.
+    SystemIdentity,
+    /// List every zone name `set_timezone` accepts.
+    ///
+    /// Answers `{"zones"}`, sorted. The `posix/` and `right/` copies are left
+    /// out, so the list shows one name per zone.
+    ListTimezones,
 
     // -- packages.nix --
     /// List installed packages in the target user's profile.

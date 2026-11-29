@@ -120,7 +120,9 @@ gate and parameters of every action).
 .BR reboot ,
 .BR poweroff ,
 .BR set_hostname ,
-.BR set_timezone .
+.BR set_timezone ,
+.BR system_identity ,
+.BR list_timezones .
 reboot and poweroff hand the machine to the running init (dinit-reboot and
 dinit-poweroff on FeralOS, /sbin/reboot and /sbin/poweroff on an OpenRC box)
 and require
@@ -129,7 +131,9 @@ the connection usually drops while the machine stops. set_hostname writes
 /etc/hostname through the backup chain and applies the name with hostname;
 set_timezone points /etc/localtime at /usr/share/zoneinfo/<zone> atomically
 and writes /etc/timezone. Both validate their payload: the name must be one
-RFC 1123 label, the zone a regular file inside the zoneinfo tree.
+RFC 1123 label, the zone a compiled zone file inside the zoneinfo tree.
+system_identity reads the host name and the zone /etc/localtime names;
+list_timezones lists every zone set_timezone accepts. Both are read-only.
 .TP
 .B config
 .BR init ,

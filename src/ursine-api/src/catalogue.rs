@@ -225,6 +225,20 @@ const SET_TIMEZONE: ActionSpec = row(
     Gate::Never,
     &[param("zone", true)],
 );
+const SYSTEM_IDENTITY: ActionSpec = row(
+    "system_identity",
+    ModuleId::System,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+const LIST_TIMEZONES: ActionSpec = row(
+    "list_timezones",
+    ModuleId::System,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
 
 // -- PackagesNix --
 const LIST_INSTALLED_NIX: ActionSpec = row(
@@ -1346,6 +1360,8 @@ pub static ACTIONS: &[ActionSpec] = &[
     POWER_OFF,
     SET_HOSTNAME,
     SET_TIMEZONE,
+    SYSTEM_IDENTITY,
+    LIST_TIMEZONES,
     LIST_INSTALLED_NIX,
     SEARCH_NIX,
     LIST_NIX_REPOSITORIES,
@@ -1522,6 +1538,8 @@ impl Action {
             Self::PowerOff => &POWER_OFF,
             Self::SetHostname { .. } => &SET_HOSTNAME,
             Self::SetTimezone { .. } => &SET_TIMEZONE,
+            Self::SystemIdentity => &SYSTEM_IDENTITY,
+            Self::ListTimezones => &LIST_TIMEZONES,
             Self::ListInstalled => &LIST_INSTALLED_NIX,
             Self::Search { .. } => &SEARCH_NIX,
             Self::ListNixRepositories { .. } => &LIST_NIX_REPOSITORIES,
@@ -1998,6 +2016,16 @@ mod tests {
         // The payload is the whole request: both fields are required.
         assert_eq!(row_named("set_hostname").params, &[param("name", true)]);
         assert_eq!(row_named("set_timezone").params, &[param("zone", true)]);
+        // The two reads change nothing, so they never ask for `--yes`.
+        for name in ["system_identity", "list_timezones"] {
+            let spec = row_named(name);
+            assert_eq!(spec.module, ModuleId::System, "{name} module");
+            assert_eq!(spec.effect, Effect::ReadOnly, "{name} effect");
+            assert_eq!(spec.gate, Gate::Never, "{name} gate");
+            assert!(spec.params.is_empty(), "{name} takes no payload");
+        }
+        assert!(Action::ListTimezones.is_read_only());
+        assert!(Action::SystemIdentity.is_read_only());
     }
 
     #[test]
