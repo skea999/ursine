@@ -822,6 +822,19 @@ pub enum Action {
     /// process (`apk fix kernel-hooks` first, `booster build` fallback).
     BoosterRegenerate,
 
+    // -- tracee (SPEC-tracee) --
+    /// Runtime-detection service state: process, log file, configured arguments.
+    TraceeStatus,
+    /// Latest events from the Tracee log (read only, newest last).
+    TraceeEvents {
+        #[serde(default)]
+        limit: Option<u32>,
+        #[serde(default = "crate::tracee::default_detections_only")]
+        detections_only: bool,
+        #[serde(default)]
+        contains: Option<String>,
+    },
+
     // -- apparmor (SPEC-apparmor) --
     /// Current `AppArmor` state: aa-status parse + profile files + the
     /// notifications activation state.

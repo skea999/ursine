@@ -347,6 +347,24 @@ spec: `docs/specs/SPEC-apparmor.md`.
   `apk add apparmor apparmor-utils`); parity same task: GUI + `ursinectl
   apparmor …` + docs/man.
 
+### tracee — decision 2026-11-29
+
+User decision: the FeralOS complete-security stack (ADR-012, ADR-014) is
+integrated into Ursine, one module per tool. This is the runtime detection
+module; spec: `docs/specs/SPEC-tracee.md`.
+
+- Required (shipped): `tracee_status` (process, newest log, configured
+  arguments, read only) and `tracee_events` (bounded log tail, detections
+  only by default, filter text). Screen "Runtime detection"; parity: GUI +
+  `ursinectl tracee …` + docs and man page.
+- Capability `Tracee` (`/usr/libexec/tracee/tracee`, fix `apk add tracee`).
+- Deferred, with reason: editing `TRACEE_ARGS` (the init wrapper sources the
+  file as root shell code, so a write is an injection surface); starting and
+  stopping the service (the Services module owns it); policy authoring.
+- Fixtures come from the Tracee v0.24.1 source, not a live run (no package in
+  the CI image, eBPF needs the host kernel). Open item: compare one captured
+  line on a test host before release.
+
 ### Optional v2 candidates
 
 Not required by the intent table but compatible:

@@ -123,6 +123,9 @@ pub fn check_capability(sys: &dyn Sysinfo, cap: Capability) -> bool {
             };
             bin("aa-status") && bin("apparmor_parser")
         }
+        // The FeralOS layout: the wrapper runs this exact path and the signatures
+        // sit next to it, so a binary elsewhere is not a usable install.
+        Capability::Tracee => sys.path_exists(Path::new("/usr/libexec/tracee/tracee")),
         // Uniform theming: ANY normal login user (uid 1000..60000, aligned
         // with the module's identity check) has a supported shell config.
         // `theming.detect` refines per target user at call time.
@@ -199,5 +202,6 @@ pub fn hints(cap: Capability) -> (&'static str, &'static str) {
             "apparmor tools are not installed",
             "apk add apparmor apparmor-utils",
         ),
+        Capability::Tracee => ("tracee is not installed", "apk add tracee"),
     }
 }

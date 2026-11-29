@@ -30,6 +30,7 @@ use crate::settings::SettingsState;
 use crate::snapshots::{SnapAction, SnapSetting, SnapshotsState};
 use crate::store::{PendingStoreAction, StoreAction, StoreScope, StoreState};
 use crate::theming::ThemingState;
+use crate::tracee::TraceeState;
 use crate::users::UsersState;
 
 /// Live session. The token stays in RAM: never written to disk, never logged.
@@ -128,6 +129,7 @@ enum Screen {
     Crontab,
     Booster,
     Apparmor,
+    Tracee,
 }
 
 pub struct App {
@@ -153,6 +155,7 @@ pub struct App {
     crontab: CrontabState,
     booster: BoosterState,
     apparmor: ApparmorState,
+    tracee: TraceeState,
     screen: Screen,
     /// Sidebar collapsed to icons only (modern software-center rail).
     nav_collapsed: bool,
@@ -591,6 +594,12 @@ pub enum Message {
     /// `theme_apply` finished with a per-target report.
     ThemingApplyFinished(u64, Result<ThemeApplyReport, ApiError>),
     /// Open the log viewer (also the Refresh action).
+    OpenTracee,
+    TraceeLoaded(u64, Result<ursine_api::TraceeStatus, ApiError>),
+    TraceeEventsLoaded(u64, Result<ursine_api::TraceeEvents, ApiError>),
+    TraceeShowAllToggled(bool),
+    TraceeFilterChanged(String),
+    TraceeFilterApply,
     OpenLogs,
     /// `log_list` finished.
     LogsListLoaded(u64, Result<Vec<LogFile>, ApiError>),
@@ -717,6 +726,7 @@ impl cosmic::Application for App {
             crontab: CrontabState::default(),
             booster: BoosterState::default(),
             apparmor: ApparmorState::default(),
+            tracee: TraceeState::default(),
             screen: Screen::Home,
             nav_collapsed: false,
             window_width: 1200.0,
@@ -882,6 +892,25 @@ impl cosmic::Application for App {
             }
             Message::ThemingApplyFinished(epoch, result) => {
                 return self.finish_theming_apply(epoch, result);
+            }
+            Message::OpenTracee => {
+                self.screen = Screen::Tracee;
+                return self.load_tracee();
+            }
+            Message::TraceeLoaded(epoch, result) => {
+                return self.finish_tracee_status(epoch, result)
+            }
+            Message::TraceeEventsLoaded(epoch, result) => {
+                return self.finish_tracee_events(epoch, result)
+            }
+            Message::TraceeShowAllToggled(show) => {
+                self.tracee.show_all = show;
+                return self.reload_tracee_events();
+            }
+            Message::TraceeFilterChanged(value) => self.tracee.filter_input = value,
+            Message::TraceeFilterApply => {
+                self.tracee.filter = self.tracee.filter_input.trim().to_owned();
+                return self.reload_tracee_events();
             }
             Message::OpenLogs => {
                 self.screen = Screen::Logs;
@@ -2224,6 +2253,7 @@ impl cosmic::Application for App {
                     Screen::Network => self.network.view(),
                     Screen::Theming => self.theming.view(),
                     Screen::Logs => self.logs.view(),
+                    Screen::Tracee => self.tracee.view(),
                     Screen::Crontab => self.crontab.view(),
                     Screen::Booster => self.booster.view(),
                     Screen::Apparmor => self.apparmor.view(),
@@ -4022,7 +4052,7 @@ impl App {
         use cosmic::iced::Length;
         use cosmic::widget::{button, column, container, icon, row, scrollable, text, tooltip};
 
-        let entries: [(Screen, &str, &str); 18] = [
+        let entries: [(Screen, &str, &str); 19] = [
             (Screen::Home, "Overview", "go-home-symbolic"),
             (
                 Screen::Packages,
@@ -4048,6 +4078,11 @@ impl App {
             (Screen::Crontab, "Crontab", "appointment-new-symbolic"),
             (Screen::Booster, "Booster", "system-reboot-symbolic"),
             (Screen::Apparmor, "AppArmor", "security-medium-symbolic"),
+            (
+                Screen::Tracee,
+                "Runtime detection",
+                "security-high-symbolic",
+            ),
             (Screen::Settings, "Settings", "emblem-system-symbolic"),
         ];
 
@@ -4175,6 +4210,7 @@ impl App {
             Screen::Crontab => Message::OpenCrontab,
             Screen::Booster => Message::OpenBooster,
             Screen::Apparmor => Message::OpenApparmor,
+            Screen::Tracee => Message::OpenTracee,
         }
     }
 
@@ -4223,6 +4259,7 @@ impl App {
             Screen::Crontab => self.module_off(ModuleId::Crontab),
             Screen::Booster => self.module_off(ModuleId::Booster),
             Screen::Apparmor => self.module_off(ModuleId::Apparmor),
+            Screen::Tracee => self.module_off(ModuleId::Tracee),
         }
     }
 
@@ -4232,6 +4269,7 @@ impl App {
             Screen::Crontab => self.cap_available(Capability::Crontab),
             Screen::Booster => self.cap_available(Capability::Booster),
             Screen::Apparmor => self.cap_available(Capability::Apparmor),
+            Screen::Tracee => self.cap_available(Capability::Tracee),
             Screen::Packages => {
                 self.cap_available(Capability::Nix)
                     || self.cap_available(Capability::Apk)
@@ -5659,6 +5697,93 @@ impl App {
     }
 
     /// Load `/etc/booster.yaml` (plus the chain step preview).
+    fn load_tracee(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        if self.tracee.busy {
+            return Task::none();
+        }
+        self.tracee.busy = true;
+        self.tracee.error = None;
+        let token = session.token.clone();
+        let status_token = token.clone();
+        let epoch = self.epoch;
+        let status = Task::future(async move {
+            Message::TraceeLoaded(epoch, client::tracee_status(status_token).await)
+        })
+        .map(cosmic::Action::App);
+        Task::batch([status, self.tracee_events_task(token)])
+    }
+
+    /// Reload the event list with the current show-all and filter choices.
+    fn reload_tracee_events(&mut self) -> Task<cosmic::Action<Message>> {
+        let Some(session) = &self.session else {
+            return Task::none();
+        };
+        self.tracee.error = None;
+        let token = session.token.clone();
+        self.tracee_events_task(token)
+    }
+
+    fn tracee_events_task(&self, token: SessionToken) -> Task<cosmic::Action<Message>> {
+        let epoch = self.epoch;
+        let detections_only = !self.tracee.show_all;
+        let contains = Some(self.tracee.filter.clone()).filter(|text| !text.is_empty());
+        Task::future(async move {
+            Message::TraceeEventsLoaded(
+                epoch,
+                client::tracee_events(token, detections_only, contains).await,
+            )
+        })
+        .map(cosmic::Action::App)
+    }
+
+    fn finish_tracee_status(
+        &mut self,
+        epoch: u64,
+        result: Result<ursine_api::TraceeStatus, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        self.tracee.busy = false;
+        match result {
+            Ok(status) => self.tracee.status = Some(status),
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.tracee.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
+    fn finish_tracee_events(
+        &mut self,
+        epoch: u64,
+        result: Result<ursine_api::TraceeEvents, ApiError>,
+    ) -> Task<cosmic::Action<Message>> {
+        if epoch != self.epoch {
+            return Task::none();
+        }
+        self.tracee.busy = false;
+        match result {
+            Ok(page) => {
+                self.tracee.events = page.events;
+                self.tracee.truncated = page.truncated;
+            }
+            Err(error) => {
+                if self.handle_session_error(&error) {
+                    return Task::none();
+                }
+                self.tracee.error = Some(friendly(&error));
+            }
+        }
+        Task::none()
+    }
+
     fn load_booster(&mut self) -> Task<cosmic::Action<Message>> {
         let Some(session) = &self.session else {
             return Task::none();
@@ -7149,6 +7274,7 @@ impl App {
         self.crontab = CrontabState::default();
         self.booster = BoosterState::default();
         self.apparmor = ApparmorState::default();
+        self.tracee = TraceeState::default();
         self.screen = Screen::Home;
         self.login.password.clear();
         self.login.error = None;

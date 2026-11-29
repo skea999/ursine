@@ -119,6 +119,9 @@ pub struct ModulesConfig {
     /// `AppArmor` management (SPEC-apparmor).
     #[serde(default)]
     pub apparmor: TriState,
+    /// Runtime detection through Tracee (SPEC-tracee).
+    #[serde(default)]
+    pub tracee: TriState,
 }
 
 impl Default for ModulesConfig {
@@ -141,6 +144,7 @@ impl Default for ModulesConfig {
             crontab: TriState::Auto,
             booster: TriState::Auto,
             apparmor: TriState::Auto,
+            tracee: TriState::Auto,
         }
     }
 }

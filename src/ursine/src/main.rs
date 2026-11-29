@@ -28,6 +28,7 @@ mod settings;
 mod snapshots;
 mod store;
 mod theming;
+mod tracee;
 mod ui;
 mod users;
 

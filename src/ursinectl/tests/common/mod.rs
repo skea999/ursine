@@ -1194,6 +1194,21 @@ pub const SAMPLES: &[Sample] = &[
         destructive: false,
         dispatch: Dispatch::Gate,
     },
+    // -- tracee (SPEC-tracee): capability-gated; CI has no `tracee` binary.
+    Sample {
+        module: ursine_api::ModuleId::Tracee,
+        action: "tracee_status",
+        pairs: &[],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
+    Sample {
+        module: ursine_api::ModuleId::Tracee,
+        action: "tracee_events",
+        pairs: &[("limit", "20"), ("detections_only", "false")],
+        destructive: false,
+        dispatch: Dispatch::Gate,
+    },
 ];
 
 /// Fixture log created by the dispatch tests before `log_read`/`log_search`.
@@ -1348,6 +1363,8 @@ pub const ALL_ACTIONS: &[&str] = &[
     "theme_apply",
     "theme_detect",
     "theme_get",
+    "tracee_events",
+    "tracee_status",
     "unmount_disk",
     "update_flatpak",
     "update_flatpak_app",

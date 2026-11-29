@@ -25,6 +25,7 @@ pub mod scanners;
 pub mod services;
 pub mod snapshots;
 pub mod theming;
+pub mod tracee;
 pub mod users;
 
 use crate::capabilities::{module_switch, Registry};
@@ -73,6 +74,7 @@ fn required_caps(module: ModuleId) -> &'static [Capability] {
         ModuleId::Crontab => &[Capability::Crontab],
         ModuleId::Booster => &[Capability::Booster],
         ModuleId::Apparmor => &[Capability::Apparmor],
+        ModuleId::Tracee => &[Capability::Tracee],
         ModuleId::Services
         | ModuleId::System
         | ModuleId::Config
@@ -161,6 +163,7 @@ pub async fn handle(
         (ModuleId::Booster, action) => booster::handle(action, ctx).await,
 
         (ModuleId::Apparmor, action) => apparmor::handle(action, ctx).await,
+        (ModuleId::Tracee, action) => tracee::handle(action, ctx).await,
 
         _ => Err(ApiError::invalid(format!(
             "action {} is not valid for module {}",
@@ -293,6 +296,8 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ApparmorDecode { .. } => "apparmor_decode",
         Action::ApparmorEasyprof { .. } => "apparmor_easyprof",
         Action::ApparmorEasyprofList { .. } => "apparmor_easyprof_list",
+        Action::TraceeStatus => "tracee_status",
+        Action::TraceeEvents { .. } => "tracee_events",
         Action::GetFirewall => "get_firewall",
         Action::SetDefaultFirewallZone { .. } => "set_default_firewall_zone",
         Action::AddFirewallService { .. } => "add_firewall_service",

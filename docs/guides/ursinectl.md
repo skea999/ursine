@@ -393,6 +393,26 @@ Paths are relative to `/var/log`; escapes and binary files are rejected.
 Operations run as root through the portable `crontab -u <user>` form —
 no `su`, no suid requirement on the tool.
 
+### tracee
+
+`tracee_status`, `tracee_events [limit=N] [detections_only=true|false]
+[contains=TEXT]` (SPEC-tracee). Both are read only: no file is written and no
+service is touched.
+
+- `tracee_status` answers `running`, `pid`, `log`, `log_modified_millis` and
+  `args` (the `TRACEE_ARGS` value, read as text, never run).
+- `tracee_events` answers the newest events of the Tracee log, oldest first.
+  `detections_only` defaults to `true` (events with signature metadata).
+  `limit` defaults to 100 and is clamped to 1 through 1000. `contains` is a
+  case-insensitive substring, printable ASCII, at most 128 bytes.
+
+```sh
+ursinectl tracee tracee_status
+ursinectl tracee tracee_events limit=20 detections_only=false contains=ptrace
+```
+
+Requires the `tracee` package (`apk add tracee`).
+
 ### apk regex (pattern actions)
 
 - `apk_remove_regex pattern=… [dry_run=true]`, `apk_upgrade_regex

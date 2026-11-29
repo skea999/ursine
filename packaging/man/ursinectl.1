@@ -294,6 +294,18 @@ rebuilds the initramfs through the distribution's kernel hooks
 .B booster build
 fallback. Requires
 .BR booster .
+.TP
+.B tracee
+tracee_status, tracee_events. Read-only runtime detection through the
+FeralOS
+.B tracee
+package: the running process, the newest log file, the configured
+.I TRACEE_ARGS
+(read as text, never run), and the newest events (detections only by default,
+with a
+.I contains
+filter). Requires
+.BR tracee .
 .SH ACTION CATALOGUE
 .B ursinectl actions
 lists every action the daemon accepts, one line per action:

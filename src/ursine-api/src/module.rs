@@ -48,6 +48,8 @@ pub enum ModuleId {
     Booster,
     /// `AppArmor` policy management via its CLIs (SPEC-apparmor).
     Apparmor,
+    /// Runtime detection through Tracee (SPEC-tracee).
+    Tracee,
 }
 
 impl ModuleId {
@@ -75,6 +77,7 @@ impl ModuleId {
             Self::Crontab => "crontab",
             Self::Booster => "booster",
             Self::Apparmor => "apparmor",
+            Self::Tracee => "tracee",
         }
     }
 }
@@ -115,6 +118,7 @@ mod tests {
             ModuleId::Crontab,
             ModuleId::Booster,
             ModuleId::Apparmor,
+            ModuleId::Tracee,
         ] {
             let s = serde_json::to_string(&m).unwrap();
             let back: ModuleId = serde_json::from_str(&s).unwrap();

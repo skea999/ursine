@@ -31,6 +31,7 @@ pub mod snapshot;
 pub mod theming;
 pub mod timeouts;
 pub mod token;
+pub mod tracee;
 pub mod users;
 
 pub use action::Action;
@@ -76,4 +77,5 @@ pub use theming::{
     ThemeFonts, ThemeSnapshot, ThemeSource, ThemingStatus, ThemingTarget,
 };
 pub use token::SessionToken;
+pub use tracee::{TraceeEvent, TraceeEvents, TraceeStatus};
 pub use users::UserSummary;

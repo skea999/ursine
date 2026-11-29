@@ -1365,6 +1365,26 @@ const APPARMOR_EASYPROF_LIST: ActionSpec = row(
     &[param("what", true)],
 );
 
+// -- Tracee --
+const TRACEE_STATUS: ActionSpec = row(
+    "tracee_status",
+    ModuleId::Tracee,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[],
+);
+const TRACEE_EVENTS: ActionSpec = row(
+    "tracee_events",
+    ModuleId::Tracee,
+    Effect::ReadOnly,
+    Gate::Never,
+    &[
+        param("limit", false),
+        param("detections_only", false),
+        param("contains", false),
+    ],
+);
+
 /// The catalogue, one row per `Action` variant, in declaration order.
 pub static ACTIONS: &[ActionSpec] = &[
     // -- System --
@@ -1543,6 +1563,9 @@ pub static ACTIONS: &[ActionSpec] = &[
     APPARMOR_DECODE,
     APPARMOR_EASYPROF,
     APPARMOR_EASYPROF_LIST,
+    // -- Tracee --
+    TRACEE_STATUS,
+    TRACEE_EVENTS,
 ];
 
 impl Action {
@@ -1702,6 +1725,8 @@ impl Action {
             Self::ApparmorDecode { .. } => &APPARMOR_DECODE,
             Self::ApparmorEasyprof { .. } => &APPARMOR_EASYPROF,
             Self::ApparmorEasyprofList { .. } => &APPARMOR_EASYPROF_LIST,
+            Self::TraceeStatus => &TRACEE_STATUS,
+            Self::TraceeEvents { .. } => &TRACEE_EVENTS,
         }
     }
 
