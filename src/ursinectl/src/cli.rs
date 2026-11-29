@@ -123,6 +123,7 @@ MODULES (wire name; short alias in parentheses):
                       apparmor_autodep, apparmor_features_abi,
                       apparmor_decode, apparmor_easyprof,
                       apparmor_easyprof_list
+  tracee              tracee_status, tracee_events
 
 EXAMPLES:
   ursinectl system status

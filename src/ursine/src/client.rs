@@ -657,6 +657,29 @@ pub async fn crontab_set(
     serde_json::from_value(value).map_err(|e| ApiError::internal(format!("decode crontab: {e}")))
 }
 
+/// Runtime detection service state (SPEC-tracee).
+pub async fn tracee_status(token: SessionToken) -> Result<ursine_api::TraceeStatus, ApiError> {
+    let value = call(token, ModuleId::Tracee, Action::TraceeStatus, None).await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode tracee status: {e}")))
+}
+
+/// Latest Tracee events, newest last; `contains` filters the raw lines.
+pub async fn tracee_events(
+    token: SessionToken,
+    detections_only: bool,
+    contains: Option<String>,
+) -> Result<ursine_api::TraceeEvents, ApiError> {
+    let action = Action::TraceeEvents {
+        limit: Some(crate::tracee::PAGE_EVENTS),
+        detections_only,
+        contains,
+    };
+    let value = call(token, ModuleId::Tracee, action, None).await?;
+    serde_json::from_value(value)
+        .map_err(|e| ApiError::internal(format!("decode tracee events: {e}")))
+}
+
 /// Read `/etc/booster.yaml` (raw + known keys + chain step preview).
 pub async fn booster_config_get(
     token: SessionToken,

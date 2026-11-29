@@ -30,6 +30,7 @@ enum Panel {
     Packages,
     Booster,
     Apparmor,
+    Tracee,
     Theming,
     Logs,
     Crontab,
@@ -160,6 +161,13 @@ const MODULES: &[ModuleEntry] = &[
         any: false,
         panel: Some(Panel::Apparmor),
     },
+    ModuleEntry {
+        title: "Runtime detection",
+        module: Some(ModuleId::Tracee),
+        requires: &[Capability::Tracee],
+        any: false,
+        panel: Some(Panel::Tracee),
+    },
 ];
 
 impl HomeState {
@@ -244,6 +252,7 @@ impl HomeState {
                 | Panel::Logs
                 | Panel::Crontab
                 | Panel::Booster
+                | Panel::Tracee
                 | Panel::Apparmor,
             ) => {
                 let available = !Self::is_manually_off(entry, modules)
@@ -275,6 +284,7 @@ impl HomeState {
                     Some(Panel::Crontab) => Message::OpenCrontab,
                     Some(Panel::Booster) => Message::OpenBooster,
                     Some(Panel::Apparmor) => Message::OpenApparmor,
+                    Some(Panel::Tracee) => Message::OpenTracee,
                     None => unreachable!(),
                 };
                 let open = button::text("Open").on_press_maybe(available.then_some(open_message));
@@ -318,6 +328,7 @@ pub(crate) fn module_mode(modules: &ModulesConfig, module: ModuleId) -> TriState
         ModuleId::Crontab => modules.crontab,
         ModuleId::Booster => modules.booster,
         ModuleId::Apparmor => modules.apparmor,
+        ModuleId::Tracee => modules.tracee,
         // Log viewer: read-only, always auto (no switch).
         ModuleId::Logs | ModuleId::System | ModuleId::Config | ModuleId::Capabilities => {
             TriState::Auto

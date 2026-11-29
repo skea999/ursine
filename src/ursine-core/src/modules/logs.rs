@@ -226,7 +226,7 @@ fn resolve_under_logroot(rel: &str) -> Result<PathBuf, ApiError> {
 }
 
 /// Read one chunk according to `cursor` (SPEC-logs).
-fn read_chunk(rel: &str, lines: u32, cursor: LogCursor) -> Result<LogChunk, ApiError> {
+pub(crate) fn read_chunk(rel: &str, lines: u32, cursor: LogCursor) -> Result<LogChunk, ApiError> {
     let lines = lines.clamp(1, ursine_api::max_log_lines()) as usize;
     let path = resolve_under_logroot(rel)?;
     let mut file = std::fs::File::open(&path)

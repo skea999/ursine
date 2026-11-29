@@ -4,6 +4,14 @@
 
 ### Added
 
+- **`tracee` module** (SPEC-tracee, FeralOS complete-security stack): runtime
+  detection through the FeralOS `tracee` package, read only. `tracee_status`
+  shows the running process, the newest log and the configured `TRACEE_ARGS`;
+  `tracee_events` returns the newest detections (or every event) from the log,
+  with a filter. Capability `Tracee` (fix `apk add tracee`); GUI screen
+  "Runtime detection"; `ursinectl tracee …`, guide and man page. Editing
+  `TRACEE_ARGS` is deferred (the init wrapper sources it as root shell code).
+
 - **Read-only credentials and client identity** (`ursine-api`, `ursine-core`,
   `ursinectl`, GUI): the `auth` handshake takes optional `read_only` and
   `client` fields, the daemon keeps both on the RAM-only session, and
