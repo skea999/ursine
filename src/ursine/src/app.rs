@@ -2440,7 +2440,12 @@ impl App {
                     return iced::clipboard::write(job.buffer.clone());
                 }
             }
-            Message::WindowOpened(id) => return Self::check_window_maximized(id),
+            Message::WindowOpened(id) => {
+                return Task::batch([
+                    Self::check_window_maximized(id),
+                    window::size(id).map(move |size| Message::WindowResized(id, size)),
+                ]);
+            }
             Message::ChildOpened(id, kind) => {
                 self.windows.insert(id, kind);
                 if self.opening_modal == Some(kind) {
@@ -2468,7 +2473,11 @@ impl App {
                 return Task::batch([task, Self::check_window_maximized(id)]);
             }
             Message::WindowFocused(id) => {
-                let mut tasks = vec![self.refresh_appearance(), Self::check_window_maximized(id)];
+                let mut tasks = vec![
+                    self.refresh_appearance(),
+                    Self::check_window_maximized(id),
+                    window::size(id).map(move |size| Message::WindowResized(id, size)),
+                ];
                 if self.session.is_none() && self.login_focus_pending {
                     self.login_focus_pending = false;
                     tasks.push(iced::widget::operation::focus::<Message>(
@@ -8549,6 +8558,21 @@ mod tests {
         assert_eq!(child.min_size, Some(Size::new(260.0, 160.0)));
         assert!(!child.decorations);
         assert!(child.transparent);
+    }
+
+    #[test]
+    fn main_window_resize_message_updates_layout_mode() {
+        let (mut app, _task) = App::new();
+        let main = app.main_window.expect("main window");
+        let _ = app.handle_message(Message::WindowResized(main, Size::new(840.0, 600.0)));
+        assert_eq!(app.main_window_width, 840.0);
+        assert_eq!(app.layout_mode(), LayoutMode::Compact);
+        let _ = app.handle_message(Message::WindowResized(main, Size::new(700.0, 500.0)));
+        assert_eq!(app.main_window_width, 700.0);
+        assert_eq!(app.layout_mode(), LayoutMode::Narrow);
+        let _ = app.handle_message(Message::WindowResized(main, Size::new(1080.0, 720.0)));
+        assert_eq!(app.layout_mode(), LayoutMode::Wide);
+        ui::set_window_width(ui::MAIN_WINDOW_WIDTH);
     }
 
     #[test]

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.51.4] — 2026-12-30
+
+### Fixed
+
+- **Responsive sidebar/icon rail now picks up the actual window width
+  reliably**: the main window refreshes its size from the iced window on open
+  and focus, in addition to resize events. Narrow/compact windows always select
+  the 64 px icon rail with tooltips (same 900/760 px breakpoints as
+  desktop-settings) instead of keeping the wide 244 px sidebar when the initial
+  compositor-constrained size event is missed.
+
 ## [0.51.3] — 2026-12-30
 
 ### Fixed
