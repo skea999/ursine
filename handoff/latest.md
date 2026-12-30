@@ -8,7 +8,7 @@ See `AGENTS.md` for project context and milestone history.
 
 ## 0.51.0-dev — iced GUI switch (2026-12-30)
 
-**Status**: implementation in tree; `scripts/dev.sh verify` green (static all PASS, docs 0 issues, release package + installer/activation smoke OK); no commit/tag yet.
+**Status**: implementation in tree; `scripts/dev.sh verify` green (static all PASS, docs 0 issues, release package + installer/activation smoke OK); commit `6cfb5ba` on main; no tag yet.
 
 - Replaced libcosmic with upstream iced 0.14, `iced-headerbar` 0.4.1 and `iced-gtk-theme` 0.1.0 (git tag `v0.4.1`, ADR 0002).
 - Full visual theme (GTK4 reader, extended palette, widget styles) comes from `iced-gtk-theme`; window chrome from `iced-headerbar`; `App` is an `iced::daemon` with explicit main/child window map.
