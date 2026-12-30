@@ -3849,7 +3849,7 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "ursine"
-version = "0.51.0"
+version = "0.52.0-dev"
 dependencies = [
  "iced",
  "iced-gtk-theme",
@@ -3862,7 +3862,7 @@ dependencies = [
 
 [[package]]
 name = "ursine-api"
-version = "0.51.0"
+version = "0.52.0-dev"
 dependencies = [
  "serde",
  "serde_json",
@@ -3871,7 +3871,7 @@ dependencies = [
 
 [[package]]
 name = "ursine-core"
-version = "0.51.0"
+version = "0.52.0-dev"
 dependencies = [
  "cosmic-config",
  "cosmic-theme",
@@ -3892,7 +3892,7 @@ dependencies = [
 
 [[package]]
 name = "ursinectl"
-version = "0.51.0"
+version = "0.52.0-dev"
 dependencies = [
  "serde_json",
  "tokio",
@@ -3902,7 +3902,7 @@ dependencies = [
 
 [[package]]
 name = "ursined"
-version = "0.51.0"
+version = "0.52.0-dev"
 dependencies = [
  "tokio",
  "tracing",

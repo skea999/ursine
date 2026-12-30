@@ -1,7 +1,7 @@
 # Tasks — Ursine
 
 **Milestone**: v0.51.0 — iced GUI switch (2026-12-30)
-**Updated**: 2026-12-30 (iced toolkit + responsive shell + child windows)
+**Updated**: 2026-12-30 (0.51.0 released)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
 
@@ -12,6 +12,8 @@
 - [x] Child windows for confirmations, job output, package browsers/search and generations; copyable errors/job output.
 - [x] License metadata (`THIRD-PARTY-NOTICES.md`, GPL text, deny/flake/release package) and docs.
 - [x] v3 web frontend stack recorded as iced (owner decision 2026-12-30).
+- [x] Tag `v0.51.0` (`258916e`), push/tag CI green (`52724682343`/`52724687251`), tarball + flake published, nix pin `69d7edd`.
+- [ ] Host acceptance run: user runs `scripts/test-host.sh` after the tag.
 - [ ] VM smoke on a display: header controls, child window lifecycle, narrow/compact/wide resize, theme refresh, copy controls.
 
 ## Release 0.49.0 — 2026-11-23
