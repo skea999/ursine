@@ -6,6 +6,14 @@
 See `state/session-state.json` for current goals, decisions, risks, and next actions.
 See `AGENTS.md` for project context and milestone history.
 
+## Release 0.51.4 — responsive sidebar width refresh (2026-12-30)
+
+**Status**: tag `v0.51.4` at `052646f`, push CI `52817617989` and tag CI `52817623451` green, release assets published, nix pin `c2f1f6e`; main now `0.52.0-dev`. Host retest pending: user updates and checks compact/narrow width.
+
+- Ursine already had the desktop-settings responsive breakpoints (wide `>= 900`, compact `760-899`, narrow `< 760`) and 64 px icon rail (`view_sidebar`/`view_rail` in app.rs). To make the compact rail reliable when the compositor constrains the initial window size, the app now queries `window::size` on open and focus and feeds it through the same `WindowResized` handling.
+- Added `main_window_resize_message_updates_layout_mode` regression test. If host still lacks the rail, collect window width/screenshot before changing thresholds.
+- Gates: `scripts/dev.sh check`/docs/static green; tag/push CI green.
+
 ## Release 0.51.3 — complete generated GTK palette (2026-12-30)
 
 **Status**: tag `v0.51.3` at `9ad5d3d`, push CI `52805726552` and tag CI `52805731583` green, release assets published, nix pin `2db3881`; main now `0.52.0-dev`. Host retest pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).

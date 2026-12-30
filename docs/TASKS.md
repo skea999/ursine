@@ -1,6 +1,6 @@
 # Tasks — Ursine
 
-**Milestone**: v0.51.4 — responsive sidebar width refresh (2026-12-30)
+**Milestone**: v0.52.0-dev — responsive sidebar width refresh released in 0.51.4 (2026-12-30)
 **Updated**: 2026-12-30 (0.51.4 released)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
@@ -8,7 +8,8 @@
 ## Release 0.51.4 — responsive sidebar width refresh (2026-12-30)
 
 - [x] Refresh main-window width from `window::size` on open/focus in addition to resize events; compact/narrow (<900 px) always selects the desktop-settings-style 64 px icon rail. Regression test covers main-window resize messages.
-- [ ] Tag, CI, release assets, nix pin.
+- [x] Tag `v0.51.4` (`052646f`), push/tag CI green (`52817617989`/`52817623451`), release assets published, nix pin `c2f1f6e`.
+- [ ] Retest compact/narrow sidebar rail on host after update (user-run); request screenshot/width if still missing.
 
 ## Release 0.51.3 — complete generated GTK palette (2026-12-30)
 
