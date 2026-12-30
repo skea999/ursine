@@ -1,16 +1,17 @@
 # Tasks — Ursine
 
-**Milestone**: v0.51.0-dev — iced GUI switch (2026-12-30)
+**Milestone**: v0.51.0 — iced GUI switch (2026-12-30)
 **Updated**: 2026-12-30 (iced toolkit + responsive shell + child windows)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
 
-## 0.51.0-dev — iced toolkit switch (2026-12-30)
+## Release 0.51.0 — iced toolkit switch (2026-12-30)
 
 - [x] Replace libcosmic with upstream iced 0.14 + `iced-headerbar` 0.4.1 + `iced-gtk-theme` 0.1.0 (ADR 0002).
 - [x] Responsive wide/compact/narrow shell, embedded themed SVG nav icons, shared GTK4 theme and appearance refresh.
 - [x] Child windows for confirmations, job output, package browsers/search and generations; copyable errors/job output.
 - [x] License metadata (`THIRD-PARTY-NOTICES.md`, GPL text, deny/flake/release package) and docs.
+- [x] v3 web frontend stack recorded as iced (owner decision 2026-12-30).
 - [ ] VM smoke on a display: header controls, child window lifecycle, narrow/compact/wide resize, theme refresh, copy controls.
 
 ## Release 0.49.0 — 2026-11-23
@@ -197,7 +198,7 @@ daemon + GUI + `ursinectl`:
 - [x] Niri pointer: keyboard track-layout/numlock, touchpad/mouse acceleration, mouse natural scroll | P0
 - [x] Niri keybinds with key capture, common action dropdown, args | P0
 - [x] Niri hot-corner and edge-scroll gestures | P0
-- [ ] v3 (deferred): choose web GUI stack — **must be memory-safe** (Rust→WASM preferred: Leptos/Yew/Dioxus; TypeScript acceptable fallback). See `docs/specs/SPEC-web.md` | P2 | skea999
+- [ ] v3 (deferred): implement web frontend with **iced** (stack decided 2026-12-30; browser delivery/build design TBD). See `docs/specs/SPEC-web.md` | P2 | skea999
 
 ### In Progress
 

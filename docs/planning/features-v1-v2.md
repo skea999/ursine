@@ -474,7 +474,7 @@ design and a plan line before implementation:
 
 ## Explicitly out of v1/v2
 
-- OIDC, web interface → v3. (`ursinectl` CLI: was v3-thin-client; user
+- OIDC, web interface (iced, owner decision 2026-12-30) → v3. (`ursinectl` CLI: was v3-thin-client; user
   decision 2026-10-30 — in-process root-only host of `ursine-core`, chroot
   capable, `docs/specs/SPEC-ursinectl.md`; can land any time after the
   current milestone.)

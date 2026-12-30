@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.51.0] — 2026-12-30
+
 ### Changed
 
 - **Desktop GUI moved from libcosmic to upstream iced 0.14** (`iced-headerbar`
@@ -30,6 +32,8 @@
   release tarball and flake package; daemon and CLI remain ISC.
 - `cargo update` refreshed the lockfile to clear new serde_json/yanked-crate
   advisories and removed the old libcosmic advisory exceptions.
+- Web frontend stack recorded as **iced** (owner decision 2026-12-30;
+  delivery/build design in v3, SPEC-web updated).
 
 ## [0.50.0] — 2026-11-29
 

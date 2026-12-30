@@ -11,7 +11,7 @@ The root process, dinit service, owner of ALL logic. Frontends are thin clients.
 _Avoid_: server, backend service, helper
 
 **Frontend**:
-GUI (`ursine`, iced + iced-headerbar — Rust UI) or web (`ursine-web`, v3, memory-safe stack). No logic, no policy decisions.
+GUI (`ursine`, iced + iced-headerbar — Rust UI) or web (`ursine-web`, v3, iced — Rust UI, per user decision 2026-12-30). No logic, no policy decisions.
 _Avoid_: client app, app (ambiguous)
 
 **Module**:

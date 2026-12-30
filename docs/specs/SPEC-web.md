@@ -2,8 +2,9 @@
 
 ## Status
 
-**Stack undecided.** This stub fixes the binding constraint now so v3 cannot
-violate it. Decision deferred to v3; see Open Questions.
+**Stack decided 2026-12-30 (owner): iced.** The web frontend uses iced,
+matching the desktop GUI stack. How iced is delivered to the browser and built
+in CI is specified in v3; the memory-safe constraint below remains binding.
 
 ## Objective
 
@@ -17,12 +18,13 @@ The web GUI must be memory-safe, like the rest of Ursine.
 
 | Option | Status |
 |---|---|
-| **Rust → WebAssembly** (Leptos / Yew / Dioxus / Sycamore, `wasm-bindgen`) | **preferred**: our code memory-safe by construction, WASM sandbox isolates it from the DOM |
-| TypeScript / JavaScript | acceptable fallback: language is memory-safe; browser runtime is outside our control |
+| **iced** (Rust UI) | **chosen** (owner decision 2026-12-30) |
+| Rust → WebAssembly (Leptos / Yew / Dioxus / Sycamore) | not chosen |
+| TypeScript / JavaScript | not chosen |
 | C/C++ compiled to WASM, native npm addons, NAPI, JNI-style bridges | **not allowed** |
 
-No framework decision before v3. Whichever is chosen must justify: bundle size,
-build reproducibility, no CDN dependencies, no telemetry.
+The chosen stack must justify bundle size, build reproducibility, no CDN
+dependencies, and no telemetry in its v3 design.
 
 ## UX (binding, same as desktop)
 
@@ -46,25 +48,24 @@ build reproducibility, no CDN dependencies, no telemetry.
 src/web/        static assets (build output committed or produced in CI)
 ```
 
-Build toolchain TBD with the stack (e.g. `trunk` for Rust/WASM).
+Build toolchain TBD with the iced browser delivery design.
 
 ## Testing strategy (expected)
 
-- Unit tests in the chosen language (WASM tests for Rust).
+- Unit tests in Rust/iced.
 - E2E via the `webapp-testing` skill (Playwright) against a daemon in a container.
 - Security: CSP check, dependency scan in CI.
 
 ## Boundaries
 
 - Always: memory-safe stack, capability gating, confirmations, CSP.
-- Ask first: any JS framework/dependency, any CDN, OIDC provider assumptions.
+- Ask first: any additional frontend dependency, any CDN, OIDC provider assumptions.
 - Never: server-side rendering logic in the daemon, secrets in frontend code,
   session token on disk/localStorage, third-party trackers.
 
 ## Open Questions (v3)
 
-1. Rust→WASM (which framework) vs TypeScript — decide with a spike.
-2. Build pipeline: `trunk`/`wasm-pack` in CI vs committed build output.
-3. Size budget for the static bundle.
-4. Token transport in browser (in-memory + refresh strategy).
-5. OIDC client library and provider-agnostic configuration.
+1. How iced is delivered to the browser and built in CI (v3 technical design).
+2. Size budget for the static bundle.
+3. Token transport in browser (in-memory + refresh strategy).
+4. OIDC client library and provider-agnostic configuration.
