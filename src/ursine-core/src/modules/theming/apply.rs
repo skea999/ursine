@@ -199,7 +199,7 @@ fn gtk_settings(
     // full palette ourselves.
     let (css_body, note) = if dank.is_file() {
         (
-            wrapper_css(gtk4),
+            wrapper_css(gtk4, snap),
             "settings.ini + gtk.css (imports shell palette)".to_string(),
         )
     } else {
@@ -275,7 +275,7 @@ fn gtk_css(snap: &ThemeSnapshot, gtk4: bool) -> String {
         format!("@define-color destructive_fg_color {on_error};"),
         format!("@define-color error_bg_color {};", c.error),
         format!("@define-color error_fg_color {on_error};"),
-        format!("color-scheme: {dark_word};"),
+        format!(":root {{ color-scheme: {dark_word}; }}"),
     ];
     lines.extend(control_rules(gtk4));
     format!("{}\n", lines.join("\n"))
@@ -283,12 +283,18 @@ fn gtk_css(snap: &ThemeSnapshot, gtk4: bool) -> String {
 
 /// Wrapper CSS when a shell palette file exists: import it (DMS keeps
 /// regenerating the file itself; we only reference it) and bridge the
-/// GTK3 legacy names the shell never defines.
-fn wrapper_css(gtk4: bool) -> String {
+/// aliases the shell palette never defines. The dark preference comes from
+/// the snapshot (`color-scheme`) because the shell files omit it; success and
+/// warning complete the six-color palette that GTK/iced theme readers need.
+fn wrapper_css(gtk4: bool, snap: &ThemeSnapshot) -> String {
+    let dark_word = if snap.dark { "dark" } else { "light" };
     let mut lines = vec![
         CSS_MARKER.to_string(),
         "/* Shell palette imported; never rewritten by Ursine */".to_string(),
         "@import url(\"dank-colors.css\");".to_string(),
+        format!(":root {{ color-scheme: {dark_word}; }}"),
+        format!("@define-color success_color {};", snap.colors.success),
+        format!("@define-color warning_color {};", snap.colors.warning),
     ];
     if !gtk4 {
         // GTK3 widgets (gtk-contained/Adwaita) read theme_* names;
@@ -791,6 +797,9 @@ mod tests {
         let css = std::fs::read_to_string(dir.join("gtk.css")).unwrap();
         assert!(css.contains(CSS_MARKER), "{css}");
         assert!(css.contains("@import url(\"dank-colors.css\")"), "{css}");
+        assert!(css.contains(":root { color-scheme: dark; }"), "{css}");
+        assert!(css.contains("@define-color success_color "), "{css}");
+        assert!(css.contains("@define-color warning_color "), "{css}");
         assert!(
             css.contains("@define-color theme_bg_color @window_bg_color;"),
             "{css}"

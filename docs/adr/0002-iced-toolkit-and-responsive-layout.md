@@ -10,9 +10,9 @@ The GUI was built on the pinned `pop-os/libcosmic` git fork. The FeralOS
 desktop also uses `desktop-settings`, which moved to upstream iced 0.14 with
 two shared crates in the `skea999/iced-headerbar` workspace:
 
-- `iced-headerbar` 0.4.1: frameless COSMIC-style `HeaderBar` widget and
+- `iced-headerbar` 0.4.2: frameless COSMIC-style `HeaderBar` widget and
   window-control callbacks;
-- `iced-gtk-theme` 0.1.0: pure-Rust GTK4 `settings.ini`/`gtk.css` reader,
+- `iced-gtk-theme` 0.1.1: pure-Rust GTK4 `settings.ini`/`gtk.css` reader,
   extended palette builder and all generic widget styles.
 
 `desktop-settings` 0.76.0 also defines the responsive layout reference (ADR
@@ -25,8 +25,8 @@ confirmations and long lists must not rely on a single-window modal overlay.
 
 - Use upstream crates.io **iced 0.14.0** with `svg`, `wgpu`, `tiny-skia`,
   `wayland`, `tokio`. Remove libcosmic from the GUI crate.
-- Use **`iced-headerbar` 0.4.1** and **`iced-gtk-theme` 0.1.0** pinned to git
-  tag `v0.4.1`. The GUI imports `iced_gtk_theme as theme`; no local `theme.rs`,
+- Use **`iced-headerbar` 0.4.2** and **`iced-gtk-theme` 0.1.1** pinned to git
+  tag `v0.4.2`. The GUI imports `iced_gtk_theme as theme`; no local `theme.rs`,
   no custom GTK4 parser, no own palette math.
 - Run one `iced::daemon`. `App` owns `BTreeMap<window::Id, WindowKind>` and a
   maximized-state map.
