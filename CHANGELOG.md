@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.51.1] — 2026-12-30
+
 ### Fixed
 
 - **Dark theme now follows the GTK4 shell palette**: `iced-headerbar` 0.4.2 / `iced-gtk-theme` 0.1.1 resolve local same-directory `@import`s (DMS/Wayle wrapper palettes) and infer dark mode from the background color when `color-scheme` is absent. Ursine's GTK wrapper now writes `:root { color-scheme: dark|light; }` and the missing `success_color`/`warning_color` aliases so the six-color GTK palette resolves and dark mode survives re-apply.
