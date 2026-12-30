@@ -16,16 +16,21 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 
-# COSMIC toolkit (iced-based Rust UI). Pinned: pre-1.0 git dependency — isolate
-# behind our own UI layer and bump deliberately.
-# https://github.com/pop-os/libcosmic
-libcosmic = { version = "1.0.0", git = "https://github.com/pop-os/libcosmic", rev = "430f3d48a97d8779f9c1985473912e594ccca1ae", features = [
+# iced toolkit. The GTK4 appearance reader and widget theme live in
+# iced-gtk-theme; iced-headerbar supplies the COSMIC-style window chrome.
+iced = { version = "0.14.0", default-features = false, features = [
+  "svg",
   "wgpu",
+  "tiny-skia",
+  "wayland",
+  "tokio",
+] }
+iced-headerbar = { version = "0.4.1", git = "https://github.com/skea999/iced-headerbar", tag = "v0.4.1", default-features = false, features = [
+  "widget",
+] }
+iced-gtk-theme = { version = "0.1.0", package = "iced-gtk-theme", git = "https://github.com/skea999/iced-headerbar", tag = "v0.4.1", default-features = false, features = [
+  "theme",
 ] }
 
 [lints]
 workspace = true
-
-[package.metadata.cargo-machete]
-# The libcosmic package exposes the `cosmic` crate name.
-ignored = ["libcosmic"]

@@ -2,14 +2,17 @@
 
 ## Objective
 
-The native frontend `ursine`: **libcosmic** app, thin client of `ursined`. GNOME Settings-style left sidebar; login, one navigation shell, capability-gated panels (nix store, snapshots, users, niri forms), and a Settings screen for capabilities and module modes. UX principles (toolkit-independent): one navigation structure, terminology from `CONTEXT.md`, no jargon, no broken panels, confirmation before destructive actions, keyboard-first, empty/error states designed.
+The native frontend `ursine`: **iced** app, thin client of `ursined`. Responsive desktop-settings-style shell (wide text sidebar, compact/narrow icon rail); login, one navigation shell, capability-gated panels (nix store, snapshots, users, niri forms), and a Settings screen for capabilities and module modes. UX principles (toolkit-independent): one navigation structure, terminology from `CONTEXT.md`, no jargon, no broken panels, confirmation before destructive actions, keyboard-first, empty/error states designed.
 
 ## Tech Stack
 
-- **libcosmic** (COSMIC toolkit, iced-based) — decided 2026-10-19: security wins over visual coherence with the Wayle shell. No GTK/gdk-pixbuf/librsvg C parsers in the GUI process.
-- Pin: `libcosmic = { git = "https://github.com/pop-os/libcosmic", rev = "430f3d48a97d8779f9c1985473912e594ccca1ae" }` (git dependency, pre-1.0 — pin exact rev, isolate behind our own UI layer).
-- COSMIC design language for widgets (nav_bar, cards, dialogs, toggles, spin_button, table_view). Visual divergence from the GTK shell accepted (distro already mixes COSMIC apps on niri).
-- Async daemon calls via iced subscriptions/commands (tokio underneath); UI thread never blocked.
+- **Upstream iced 0.14** (crates.io; `svg`, `wgpu`, `tiny-skia`, `wayland`, `tokio` features).
+- **`iced-headerbar` 0.4.1** (git tag `v0.4.1`) for the COSMIC-style window chrome and **`iced-gtk-theme` 0.1.0** for the complete app theme, GTK4 appearance reader and widget styles. Pinned in `src/ursine/Cargo.toml`.
+- Decided 2026-12-30 (ADR 0002): upstream iced replaces the libcosmic git fork. No GTK/gdk-pixbuf/librsvg C parsers or D-Bus in the GUI process.
+- Responsive layout follows desktop-settings ADR 0008: main minimum `640x480`, default `1080x720`; wide `>= 900 px` (244 px text sidebar, 24 px padding, 1040 px centered card), compact `760..900 px` (64 px icon rail, 16 px padding, horizontal rows), narrow `< 760 px` (same rail, 12 px padding, stacked rows). Main width comes from iced `Opened`/`Resized` events; child windows never change the main mode.
+- Navigation uses embedded monochrome SVG icons in `src/ursine/assets/icons/nav/`, tinted from the shared palette; no icon-theme lookup.
+- Child windows via iced `window::open`/`close`: confirmations, job output, package browser/search lists and generations. Main window stays the owner of all state.
+- Async daemon calls via iced tasks/subscriptions (tokio underneath); UI thread never blocked.
 - Client types ONLY from `ursine-api`.
 
 ## Screens (v1)
@@ -26,7 +29,7 @@ The native frontend `ursine`: **libcosmic** app, thin client of `ursined`. GNOME
 | Niri | dynamic form pages rendered from `niri.schema` (sections sidebar: Input, Outputs, Layout, Animations, Keybinds, Gestures, Autostart, Env); Apply bar with validate state; keybind capture widget |
 | Settings | detected capabilities with refresh, module modes (`auto` / manual on / manual off) from `config.get_config` and `config.set_module_switch`, configuration file path |
 
-- Destructive actions (restore snapshot, delete user, remove packages): COSMIC dialog confirm, stating EXACTLY what will happen
+- Destructive actions (restore snapshot, delete user, remove packages): child-window confirmation, stating EXACTLY what will happen
 - Capability-gated: disabled modules render as cards with reason + `fix` (e.g. `apk add btrbk`) — never a broken screen
 
 ## Commands
@@ -41,27 +44,27 @@ cargo clippy -p ursine -- -D warnings
 
 ```text
 src/ursine/src/
-├─ main.rs           cosmic::Application setup
+├─ main.rs           iced::daemon setup
+├─ app.rs            App state, window map, update/view/subscription
+├─ widgets.rs        thin widget compatibility layer over iced + iced-gtk-theme
+├─ ui.rs             shared chrome, responsive classes, copyable text
 ├─ client.rs         socket client: connect, auth, Bearer calls (tokio)
 ├─ state.rs          shared app model: token, capabilities, asUser selection
-└─ pages/            one module per screen, mapped from libcosmic widgets
+└─ pages/            one module per screen, mapped from iced widgets
    ├─ login.rs, home.rs, store.rs, snapshots.rs, users.rs, niri/, settings.rs
 ```
 
 ## Code Style
 
 ```rust
-impl cosmic::Application for Ursine {
-    type Message = Message;
-    fn update(&mut self, message: Message) -> cosmic::Task<Message> {
-        match message {
-            Message::Install(pkg) => cosmic::task::future(async move { /* client.call(...) */ }),
-        }
-    }
-}
+iced::daemon(App::new, App::update, App::view)
+    .title(App::window_title)
+    .theme(App::theme)
+    .subscription(App::subscription)
+    .run()
 ```
 
-- One module per screen, `cosmic::Application` at the root; screens are plain functions returning `Element`
+- One module per screen; `App` owns the iced daemon/window map and screens are plain functions returning `Element`. Theme and GTK4 appearance come from `iced-gtk-theme`; no local theme module.
 - Async work goes through `Task`/subscriptions (never blocking the UI thread)
 - UI strings: user-friendly English v1, collected in one module for future i18n; terminology from CONTEXT.md (never "server", always "daemon"; never "backup", always "snapshot")
 - No logic: business decisions (what to run, validation beyond form constraints) come from the daemon; GUI only renders + collects
@@ -82,7 +85,7 @@ to v3: see `docs/specs/SPEC-web.md`.
 ## Boundaries
 
 - Always: capability check before showing an action; confirm dialog before destructive ops; spinner/progress for any op >100ms; error toasts with actionable text
-- Ask first: new screen; new dependency (any crate beyond libcosmic/tokio); changing navigation structure
+- Ask first: new screen; new dependency (any crate beyond iced/iced-headerbar/iced-gtk-theme/tokio); changing navigation structure
 - Never: business logic in GUI; storing the token outside process memory; launching commands directly (NO subprocess calls from GUI — daemon only); raw KDL text input
 
 ## Success Criteria
@@ -94,4 +97,4 @@ to v3: see `docs/specs/SPEC-web.md`.
 ## Open Questions
 
 - App id + desktop entry: `org.feralos.Ursine`? (assumed yes)
-- Theme: follow COSMIC system theme (dark/light); no custom theme in v1
+- Theme: GTK4 appearance via `iced-headerbar::read_gtk4_appearance` + `iced-gtk-theme::theme_for_appearance`; cache and refresh on focus/theme apply

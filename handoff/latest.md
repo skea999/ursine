@@ -6,6 +6,17 @@
 See `state/session-state.json` for current goals, decisions, risks, and next actions.
 See `AGENTS.md` for project context and milestone history.
 
+## 0.51.0-dev — iced GUI switch (2026-12-30)
+
+**Status**: implementation in tree; `scripts/dev.sh verify` green (static all PASS, docs 0 issues, release package + installer/activation smoke OK); no commit/tag yet.
+
+- Replaced libcosmic with upstream iced 0.14, `iced-headerbar` 0.4.1 and `iced-gtk-theme` 0.1.0 (git tag `v0.4.1`, ADR 0002).
+- Full visual theme (GTK4 reader, extended palette, widget styles) comes from `iced-gtk-theme`; window chrome from `iced-headerbar`; `App` is an `iced::daemon` with explicit main/child window map.
+- Responsive desktop-settings shell: `640x480` minimum, `1080x720` default; wide `>= 900` (244 px text sidebar, 24 px padding, 1040 px centered card), compact `760..900` (64 px icon rail + tooltips, 16 px padding), narrow `< 760` (12 px padding, stacked shared form rows). Embedded monochrome SVG nav icons tinted from palette.
+- Child windows host confirmations, job output, package browsers/search results and generations; child resizes never change main mode. Copy controls preserve copyable errors and job output.
+- Source stays ISC; GUI binary GPL-3.0-or-later from the two shared crates; notices/GPL text added to release tarball and flake package.
+- Remaining: VM display smoke for header/child windows/theme/narrow resize, review closure, session save/commit.
+
 ## Release 0.50.0 — security stack modules + 10 issues (2026-11-29)
 
 **Status**: tag `v0.50.0` at `6b0f082`, main CI `46312405849` and tag CI `46316479892` green, release assets published (musl tarball + flake source), nix pin `01eabae`; feralos-aports `ursine` 0.50.0 (PR #5). Main now `0.51.0-dev`. Host update pending: user runs `scripts/test-host.sh` after the tag.

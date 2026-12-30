@@ -14,6 +14,8 @@ RUN apk add --no-cache \
     bash ca-certificates curl git nodejs npm tar \
     build-base openssl-dev pkgconf \
     cmake fontconfig-dev freetype-dev libxkbcommon-dev expat-dev \
+    wayland-dev wayland-protocols vulkan-loader-dev mesa-dev \
+    libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
     rustup \
     cargo-deny cargo-audit cargo-cyclonedx \
     typos taplo zizmor actionlint shellcheck shfmt editorconfig-checker \

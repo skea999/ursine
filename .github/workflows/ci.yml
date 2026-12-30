@@ -206,7 +206,8 @@ jobs:
           gzip -t "$RELEASE_ASSET"
           tar tzf "$RELEASE_ASSET" >/dev/null
           for entry in bin/ursined bin/ursinectl bin/ursine install.sh bin/ursine-activate \
-            packaging/org.feralos.Ursine.desktop packaging/icons/org.feralos.Ursine.svg; do
+            packaging/org.feralos.Ursine.desktop packaging/icons/org.feralos.Ursine.svg \
+            LICENSE THIRD-PARTY-NOTICES.md LICENSES/GPL-3.0-or-later.txt; do
             tar tzf "$RELEASE_ASSET" | grep -Fqx "./$entry"
           done
           cd "$GITHUB_WORKSPACE"

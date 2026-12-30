@@ -92,7 +92,7 @@ impl TraceeState {
                 .into(),
             ])
             .spacing(8)
-            .align_y(cosmic::iced::Alignment::Center)
+            .align_y(iced::Alignment::Center)
             .into(),
         );
 
@@ -100,7 +100,7 @@ impl TraceeState {
             row(vec![
                 text_input("Filter the log text", &self.filter_input)
                     .on_input(Message::TraceeFilterChanged)
-                    .on_submit(|_| Message::TraceeFilterApply)
+                    .on_submit(Message::TraceeFilterApply)
                     .width(Length::Fill)
                     .into(),
                 button::text("Apply filter")
@@ -112,7 +112,7 @@ impl TraceeState {
         );
 
         items.push(self.event_list());
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 
     /// Running state, process, log file and the configured arguments.
@@ -171,7 +171,7 @@ impl TraceeState {
         for event in self.events.iter().rev() {
             items.push(
                 container(text(event_row(event, now)))
-                    .class(cosmic::theme::Container::Background)
+                    .style(iced_gtk_theme::content_card)
                     .padding(8)
                     .width(Length::Fill)
                     .into(),

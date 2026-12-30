@@ -561,7 +561,7 @@ impl NiriState {
         field: EdgeField,
         placeholder: &'static str,
     ) -> Element<'_, Message> {
-        text_input(placeholder, self.edge_value(edge, field).to_string())
+        text_input(placeholder, self.edge_value(edge, field))
             .on_input(move |value| Message::NiriEdgeChanged(edge, field, value))
             .into()
     }
@@ -584,7 +584,7 @@ impl NiriState {
         .into()];
 
         if let Some(error) = &self.error {
-            items.push(selectable_text(error.clone()).into());
+            items.push(ui::copyable_text(error.clone()));
         }
         if let Some(message) = &self.message {
             items.push(text(message.clone()).into());
@@ -1104,8 +1104,7 @@ impl NiriState {
                                     .min(BIND_ACTIONS.len()),
                             ),
                             move |value| Message::NiriBindActionChanged(index, value),
-                        )
-                        .into(),
+                        ),
                         button::text(if self.capture == Some(index) {
                             "Press a key…"
                         } else {
@@ -1158,8 +1157,7 @@ impl NiriState {
                         },
                         Some(self.new_bind_action.min(BIND_ACTIONS.len())),
                         Message::NiriNewBindActionChanged,
-                    )
-                    .into(),
+                    ),
                 ])
                 .spacing(8)
                 .into(),
@@ -1238,7 +1236,7 @@ impl NiriState {
                 .into(),
         );
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

@@ -165,7 +165,7 @@ impl DisksState {
         items.push(list.into());
 
         // --- destructive flows (one at a time) ---
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 
@@ -183,8 +183,7 @@ impl DisksState {
                             DISK_FSTYPES.to_vec(),
                             Some(self.fstype_index),
                             Message::DiskFormatFstypeChanged,
-                        )
-                        .into(),
+                        ),
                     ),
                     (
                         "Type the device to confirm".to_string(),

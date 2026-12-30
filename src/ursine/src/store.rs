@@ -5,8 +5,10 @@
 
 use std::time::Duration;
 
-use cosmic::widget::{button, dropdown, row, settings, text, text_input};
-use cosmic::Element;
+use iced::widget::row;
+use iced::Element;
+
+use crate::widgets::{button, dropdown, settings, text, text_input};
 use ursine_api::{
     Action, CommandOutcome, FlatpakPatternMatch, FlatpakRefKind, InstalledPackage, SearchResult,
 };
@@ -469,6 +471,12 @@ impl StoreState {
         }
     }
 
+    /// Lightweight check used by the child-window scheduler without
+    /// building a package view model on every update.
+    pub(crate) fn has_pending_confirmation(&self) -> bool {
+        self.pending.is_some() || self.pending_repo_remove.is_some()
+    }
+
     /// `None` means the principal's own profile; the daemon resolves it.
     pub fn target_user(&self) -> Option<String> {
         // The system scope has no user target: repositories and channels
@@ -660,12 +668,11 @@ impl StoreState {
             Message::StoreScopeChanged,
         );
         let mut scope_items: Vec<Element<'_, Message>> = vec![
-            settings::item("Installation", installation).into(),
+            settings::item("Installation", installation),
             settings::item(
                 "Profile",
-                text(self.profile_user()).width(cosmic::iced::Length::Fill),
-            )
-            .into(),
+                text(self.profile_user()).width(iced::Length::Fill),
+            ),
         ];
         if !self.system {
             let target: Element<'_, Message> = if self.users.is_empty() {
@@ -680,18 +687,15 @@ impl StoreState {
                     .iter()
                     .position(|user| user == self.as_user_input.trim())
                     .unwrap_or(0);
-                dropdown(self.users.clone(), Some(selected), Message::StoreUserPicked).into()
+                dropdown(self.users.clone(), Some(selected), Message::StoreUserPicked)
             };
-            scope_items.push(settings::item("Target user", target).into());
+            scope_items.push(settings::item("Target user", target));
         }
         if self.needs_load() {
-            scope_items.push(
-                settings::item(
-                    "Profile not loaded",
-                    text("Refresh to load this target before acting on it."),
-                )
-                .into(),
-            );
+            scope_items.push(settings::item(
+                "Profile not loaded",
+                text("Refresh to load this target before acting on it."),
+            ));
         }
         let scope = SectionVm {
             title: "Scope".to_string(),
@@ -713,8 +717,7 @@ impl StoreState {
                                 .iter()
                                 .position(|value| *value == self.keep_input),
                             Message::StoreKeepPreset,
-                        )
-                        .into(),
+                        ),
                         text_input("5", self.keep_input.clone())
                             .on_input(Message::StoreKeepChanged)
                             .into(),
@@ -726,8 +729,7 @@ impl StoreState {
                             .into(),
                     ])
                     .spacing(8),
-                )
-                .into(),
+                ),
                 settings::item(
                     "Wipe history older than",
                     row(vec![
@@ -737,8 +739,7 @@ impl StoreState {
                                 .iter()
                                 .position(|value| *value == self.history_age),
                             Message::StoreHistoryAgePreset,
-                        )
-                        .into(),
+                        ),
                         text_input("30d", self.history_age.clone())
                             .on_input(Message::StoreHistoryAgeChanged)
                             .into(),
@@ -750,16 +751,14 @@ impl StoreState {
                             .into(),
                     ])
                     .spacing(8),
-                )
-                .into(),
+                ),
                 settings::item(
                     "Store garbage collection (all users)",
                     button::text("Run GC").on_press_maybe(
                         self.can_run(&StoreAction::StoreGc)
                             .then(|| Message::StoreActionRequested(StoreAction::StoreGc)),
                     ),
-                )
-                .into(),
+                ),
             ],
         });
 
@@ -797,17 +796,14 @@ impl StoreState {
             && !self.search_busy
             && !self.search_query.trim().is_empty();
         let search = SearchVm {
-            repository: Some(
-                settings::item(
-                    "Repository",
-                    dropdown(
-                        repo_names,
-                        Some(repo_selected),
-                        Message::StoreSearchRepoChanged,
-                    ),
-                )
-                .into(),
-            ),
+            repository: Some(settings::item(
+                "Repository",
+                dropdown(
+                    repo_names,
+                    Some(repo_selected),
+                    Message::StoreSearchRepoChanged,
+                ),
+            )),
             query_placeholder: "e.g. hello".to_string(),
             query: self.search_query.clone(),
             on_query_input: Message::StoreSearchChanged,
@@ -836,7 +832,10 @@ impl StoreState {
         // Only after the load settled: an in-flight load must not claim
         // "only the default entry" while the rows are still coming.
         if self.repositories.is_empty() && self.error.is_none() && !self.busy {
-            repo_items.push(settings::item("Entries", text("No flake registry entries.")).into());
+            repo_items.push(settings::item(
+                "Entries",
+                text("No flake registry entries."),
+            ));
         }
         for repository in &self.repositories {
             // Every row removes (apk/flatpak parity): user/default
@@ -862,31 +861,28 @@ impl StoreState {
                 compact,
             ));
         }
-        repo_items.push(
-            settings::item(
-                "Add repository",
-                row(vec![
-                    text_input("name", self.repo_name.clone())
-                        .on_input(Message::StoreRepoNameChanged)
-                        .into(),
-                    text_input("github:owner/repo", self.repo_url.clone())
-                        .on_input(Message::StoreRepoUrlChanged)
-                        .into(),
-                    button::text("Add")
-                        .on_press_maybe(
-                            (enabled
-                                && !self.action_busy
-                                && !self.search_busy
-                                && !self.repo_name.trim().is_empty()
-                                && !self.repo_url.trim().is_empty())
-                            .then_some(Message::StoreRepoAdd),
-                        )
-                        .into(),
-                ])
-                .spacing(8),
-            )
-            .into(),
-        );
+        repo_items.push(settings::item(
+            "Add repository",
+            row(vec![
+                text_input("name", self.repo_name.clone())
+                    .on_input(Message::StoreRepoNameChanged)
+                    .into(),
+                text_input("github:owner/repo", self.repo_url.clone())
+                    .on_input(Message::StoreRepoUrlChanged)
+                    .into(),
+                button::text("Add")
+                    .on_press_maybe(
+                        (enabled
+                            && !self.action_busy
+                            && !self.search_busy
+                            && !self.repo_name.trim().is_empty()
+                            && !self.repo_url.trim().is_empty())
+                        .then_some(Message::StoreRepoAdd),
+                    )
+                    .into(),
+            ])
+            .spacing(8),
+        ));
         let repositories = SectionVm {
             title: "Repositories".to_string(),
             items: repo_items,
@@ -1006,8 +1002,7 @@ impl StoreState {
                 button::text("Remove all").on_press_maybe(
                     enabled.then(|| Message::StoreActionRequested(StoreAction::RemoveAll)),
                 ),
-            )
-            .into()],
+            )],
         };
 
         // --- Search dialog (one window, installed list untouched) ---
@@ -1094,12 +1089,12 @@ impl StoreState {
                     .into(),
             ])
             .spacing(8),
-        )
-        .into()];
+        )];
         if self.generations.is_empty() {
-            generation_items.push(
-                settings::item("No history", text("No profile generations reported.")).into(),
-            );
+            generation_items.push(settings::item(
+                "No history",
+                text("No profile generations reported."),
+            ));
         } else {
             // Zero-alloc boundary scan first: only the current
             // page's strings are built (per-frame cost stays bounded).
@@ -1131,27 +1126,24 @@ impl StoreState {
             let (page_count, page, _) =
                 crate::package_ui::page_bounds(entries.len(), self.generations_page);
             if page_count > 1 {
-                generation_items.push(
-                    settings::item(
-                        "Pages",
-                        row(vec![
-                            button::text("Previous")
-                                .on_press_maybe(
-                                    (page > 0).then_some(Message::StoreGenerationsPagePrevious),
-                                )
-                                .into(),
-                            text(format!("{} of {}", page + 1, page_count)).into(),
-                            button::text("Next")
-                                .on_press_maybe(
-                                    (page + 1 < page_count)
-                                        .then_some(Message::StoreGenerationsPageNext),
-                                )
-                                .into(),
-                        ])
-                        .spacing(8),
-                    )
-                    .into(),
-                );
+                generation_items.push(settings::item(
+                    "Pages",
+                    row(vec![
+                        button::text("Previous")
+                            .on_press_maybe(
+                                (page > 0).then_some(Message::StoreGenerationsPagePrevious),
+                            )
+                            .into(),
+                        text(format!("{} of {}", page + 1, page_count)).into(),
+                        button::text("Next")
+                            .on_press_maybe(
+                                (page + 1 < page_count)
+                                    .then_some(Message::StoreGenerationsPageNext),
+                            )
+                            .into(),
+                    ])
+                    .spacing(8),
+                ));
             }
             let start = page * crate::package_ui::PAGE_SIZE;
             for (header, range) in entries
@@ -1178,7 +1170,7 @@ impl StoreState {
                 } else {
                     body_lines.join("\n")
                 };
-                generation_items.push(settings::item(title, text(body)).into());
+                generation_items.push(settings::item(title, text(body)));
             }
         }
         let generations = Some(SectionVm {

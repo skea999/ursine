@@ -4,9 +4,11 @@ Confirmed by skea999, 2026-10-16 (interview-me protocol: hypothesis → correcti
 
 **Amendment 2026-10-19**: GUI toolkit changed from GTK4/libadwaita to **libcosmic** (COSMIC toolkit, iced-based Rust UI). Reason: security — no GTK/gdk-pixbuf/librsvg C parsers in the GUI process (see `docs/architecture/overview.md`). Visual coherence with the GTK Wayle shell is now best-effort, not binding.
 
+**Amendment 2026-12-30**: GUI toolkit changed from libcosmic to **upstream iced 0.14 + iced-headerbar 0.4.1 + iced-gtk-theme 0.1.0** (ADR 0002). Full app theme and GTK4 appearance reading come from `iced-gtk-theme`/`iced-headerbar`; shell is responsive (wide text sidebar, compact/narrow icon rail) with child windows for dialogs and lists. Ursine source stays ISC; the GUI binary carries GPL-3.0-or-later obligations from the two crates.
+
 ## Outcome
 
-Ursine is the complete control center of FeralOS, in the spirit of Webmin: one root daemon (`ursined`) exposing a unified API over every system area — packages (nix, apk, flatpak), users, snapshots, niri config, printers, scanners, bluetooth, network, firewall, disks, and later Incus, ZFS/Pirateus — with interchangeable frontends (native libcosmic GUI, later web, later thin CLI `ursinectl`, later Incus UI). Modules turn themselves on or off via the runtime capability mechanism (`"auto"`): the machine's reality drives what is visible.
+Ursine is the complete control center of FeralOS, in the spirit of Webmin: one root daemon (`ursined`) exposing a unified API over every system area — packages (nix, apk, flatpak), users, snapshots, niri config, printers, scanners, bluetooth, network, firewall, disks, and later Incus, ZFS/Pirateus — with interchangeable frontends (native iced GUI, later web, later thin CLI `ursinectl`, later Incus UI). Modules turn themselves on or off via the runtime capability mechanism (`"auto"`): the machine's reality drives what is visible.
 
 ## User
 
@@ -14,7 +16,7 @@ skea999 on the FeralOS desktop (niri/Wayle) and as admin of FeralOS servers/hype
 
 ## Why now
 
-FeralOS has no control center; Nix has no GUI on any distro; the FeralOS desktop ecosystem (Wayle, Veila, Raffi) is Rust — Ursine completes it with a memory-safe (libcosmic) app.
+FeralOS has no control center; Nix has no GUI on any distro; the FeralOS desktop ecosystem (Wayle, Veila, Raffi) is Rust — Ursine completes it with a memory-safe (iced) app.
 
 ## Success
 
@@ -31,7 +33,7 @@ FeralOS has no control center; Nix has no GUI on any distro; the FeralOS desktop
 
 ## Binding constraints
 
-- Memory-safe (Rust only, no C of ours), musl for FeralOS (nix included; dynamic musl binaries). GUI must use a Rust UI stack (libcosmic); web GUI must be memory-safe too.
+- Memory-safe (Rust only, no C of ours), musl for FeralOS (nix included; dynamic musl binaries). GUI must use a Rust UI stack (iced + iced-headerbar); web GUI must be memory-safe too.
 - No polkit, no database, stateless daemon, frontends thin.
 - Backends are the existing daemons, driven via D-Bus/CLI — never reimplemented.
 - Local builds via Docker + Alpine images; CI per-feature test matrix + nix flake publish.
@@ -40,7 +42,7 @@ FeralOS has no control center; Nix has no GUI on any distro; the FeralOS desktop
 
 | Ver | Content |
 |-----|---------|
-| **v1** | Backend skeleton (socket, shadow handshake, capabilities, audit) + **GUI libcosmic** (mandatory in v1): packages **nix** (the unique gap), users (passwd/shadow + user CLI), snapshots (btrfs/btrbk), niri config editor |
+| **v1** | Backend skeleton (socket, shadow handshake, capabilities, audit) + **GUI iced** (mandatory in v1): packages **nix** (the unique gap), users (passwd/shadow + user CLI), snapshots (btrfs/btrbk), niri config editor |
 | **v2** | Packages **apk** + **flatpak**; modules printers (CUPS), scanners (SANE), bluetooth (BlueZ), network (NetworkManager), firewall (firewalld), disks (UDisks2). No OIDC in v2 |
 | **v3** | **OIDC + web interface** (web is the LAST GUI frontend). CLI `ursinectl` moved forward: in-process root-only host of `ursine-core` (works in chroot installs; no socket/daemon needed) — decided 2026-10-30, see `docs/specs/SPEC-ursinectl.md` (supersedes the 2026-10-27 "thin client" plan). |
 | **v4** | **Incus UI** |

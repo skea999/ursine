@@ -2,8 +2,8 @@
 //! editor (syntax-checked save) and the notifications button.
 
 use crate::prelude::*;
-use cosmic::widget::text::monotext;
-use cosmic::widget::text_editor::{self, text_editor};
+use crate::widgets::text::monotext;
+use iced::widget::text_editor;
 use ursine_api::{ApparmorCheck, ApparmorProfileFile, ApparmorView};
 
 use crate::package_ui::{text_row, ConfirmVm};
@@ -77,7 +77,7 @@ pub struct ApparmorState {
     pub view: Option<ApparmorView>,
     /// Selected profile file path (editor + action bar target).
     pub selected: Option<String>,
-    pub editor: text_editor::Content<cosmic::Renderer>,
+    pub editor: text_editor::Content<iced::Renderer>,
     pub editor_path: Option<String>,
     pub editor_body: String,
     /// Mutation waiting for confirmation.
@@ -133,11 +133,11 @@ impl ApparmorState {
         ));
         if self.busy {
             items.push(text("Reading AppArmor state…").into());
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
         let Some(view) = &self.view else {
             items.push(text("AppArmor state could not be loaded.").into());
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         };
 
         // ---- status card ----
@@ -454,7 +454,7 @@ impl ApparmorState {
                 scrollable(
                     container(monotext(body))
                         .padding(8)
-                        .class(cosmic::theme::Container::Background),
+                        .style(iced_gtk_theme::content_card),
                 )
                 .height(Length::Fixed(200.0))
                 .into(),
@@ -493,7 +493,7 @@ impl ApparmorState {
             );
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

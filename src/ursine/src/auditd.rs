@@ -3,7 +3,7 @@
 //! Read-only: nothing here changes the audit configuration.
 
 use crate::prelude::*;
-use cosmic::widget::text::monotext;
+use crate::widgets::text::monotext;
 use ursine_api::{AuditdCount, AuditdReport, AuditdSearch, AuditdStatus};
 
 /// The time-window dropdown: label and the `ausearch` keyword (`None` = any
@@ -131,8 +131,7 @@ impl AuditdState {
                     since_labels,
                     Some(self.since_index),
                     Message::AuditSinceSelected,
-                )
-                .into(),
+                ),
                 toggler(self.failed_only)
                     .on_toggle(Message::AuditFailedToggled)
                     .into(),
@@ -142,7 +141,7 @@ impl AuditdState {
                     .into(),
             ])
             .spacing(8)
-            .align_y(cosmic::iced::Alignment::Center)
+            .align_y(iced::Alignment::Center)
             .into(),
         );
         if self.searching {
@@ -160,7 +159,7 @@ impl AuditdState {
                     scrollable(
                         container(monotext(lines))
                             .padding(8)
-                            .class(cosmic::theme::Container::Background),
+                            .style(iced_gtk_theme::content_card),
                     )
                     .height(Length::Fixed(260.0))
                     .into(),
@@ -179,7 +178,7 @@ impl AuditdState {
             items.push(text::title3("Executables with events").into());
             items.extend(count_rows(&report.executables, "No executables recorded."));
         }
-        scrollable(column(items).spacing(12).padding(24)).into()
+        column(items).spacing(12).into()
     }
 }
 

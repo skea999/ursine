@@ -2,7 +2,7 @@
 //! crontab; works with busybox, cronie and vixie/Debian via `crontab`.
 
 use crate::prelude::*;
-use cosmic::widget::text_editor::{self, text_editor};
+use iced::widget::text_editor;
 
 use crate::package_ui::{text_row, ConfirmVm};
 
@@ -15,7 +15,7 @@ pub struct CrontabState {
     /// A crontab existed when loaded (vs "none yet").
     pub had_crontab: bool,
     /// Editor buffer (source of truth; synced on every edit action).
-    pub editor: text_editor::Content<cosmic::Renderer>,
+    pub editor: text_editor::Content<iced::Renderer>,
     /// Plain text of the editor (what Save sends).
     pub body: String,
     /// Save confirmation step (writes happen behind confirm).
@@ -41,7 +41,7 @@ impl CrontabState {
             if !self.busy {
                 items.push(text("Crontab could not be loaded.").into());
             }
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
         if !self.had_crontab && self.body.trim().is_empty() {
             items.push(text("No crontab yet for this user — write one below.").into());
@@ -68,7 +68,7 @@ impl CrontabState {
             );
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

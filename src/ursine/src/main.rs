@@ -1,4 +1,4 @@
-//! `ursine` — the desktop GUI (libcosmic / COSMIC toolkit).
+//! `ursine` — the desktop GUI (iced + iced-headerbar).
 //!
 //! Thin client: `ursined` owns every decision. This crate implements the
 //! handshake, the capability-gated home and the nix store view, speaking the
@@ -35,9 +35,8 @@ mod theming;
 mod tracee;
 mod ui;
 mod users;
+mod widgets;
 
-use cosmic::app::Settings;
-
-fn main() -> cosmic::iced::Result {
-    cosmic::app::run::<app::App>(Settings::default(), ())
+fn main() -> iced::Result {
+    app::run()
 }

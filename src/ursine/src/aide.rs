@@ -3,7 +3,7 @@
 //! terminal dialog.
 
 use crate::prelude::*;
-use cosmic::widget::text::monotext;
+use crate::widgets::text::monotext;
 use ursine_api::{AideOutcome, AideStatus};
 
 use crate::package_ui::{text_row, ConfirmVm};
@@ -79,11 +79,11 @@ impl AideState {
         ));
         if self.busy {
             items.push(text("Reading the file integrity baseline…").into());
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
         let Some(status) = &self.status else {
             items.push(text("File integrity status could not be loaded.").into());
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         };
         let idle = !self.action_busy;
 
@@ -157,7 +157,7 @@ impl AideState {
             monotext("Check compares the files with the baseline and changes nothing. Update baseline accepts the current files as the new reference.")
                 .into(),
         );
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

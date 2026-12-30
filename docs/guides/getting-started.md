@@ -85,7 +85,7 @@ All code under `src/`, all tests under `tests/`, build output + generated files 
 src/ursine-api       shared protocol/config types (serde)
 src/ursine-core      module implementations (apk, flatpak, nix, shadow auth, btrfs, caps)
 src/ursined          root daemon (dinit service)
-src/ursine           libcosmic GUI (COSMIC toolkit, iced-based)
+src/ursine           iced GUI (iced + iced-headerbar + iced-gtk-theme)
 src/tools            shipped shell tools (activation/deactivation)
 src/web              static web assets (not implemented yet)
 tests/               integration tests (per area)
@@ -94,7 +94,7 @@ artifacts/           build output (artifacts/target via .cargo/config.toml) + ge
 
 There is NO `target/` directory — `.cargo/config.toml` sets `target-dir = "artifacts/target"`, so every cargo command (any crate, any container) writes under `artifacts/`.
 
-Build deps for the GUI (libcosmic): `cmake`, `fontconfig-dev`, `freetype-dev`, `libxkbcommon-dev`, `expat-dev`, `pkgconf`; runtime: Mesa (GL/Vulkan) + `fontconfig`/`freetype`.
+Build deps for the GUI (iced): `cmake`, `fontconfig-dev`, `freetype-dev`, `libxkbcommon-dev`, `wayland-dev`, `wayland-protocols`, `vulkan-loader-dev`, `mesa-dev`, X11 dev libs, `pkgconf`; runtime: Mesa (GL/Vulkan) + `fontconfig`/`freetype`.
 
 ## Workflow
 

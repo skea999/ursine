@@ -93,7 +93,7 @@ impl NetworkState {
                                 .on_input(Message::WifiSsidChanged)
                                 .into(),
                             text_input("password", self.password.clone())
-                                .password()
+                                .secure(true)
                                 .on_input(Message::WifiPasswordChanged)
                                 .into(),
                             button::text("Connect")
@@ -282,7 +282,7 @@ impl NetworkState {
             items.push(devices.into());
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

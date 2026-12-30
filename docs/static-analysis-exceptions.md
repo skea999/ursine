@@ -5,10 +5,11 @@ machine-readable source of truth; this table explains each entry.
 
 | Item | Reason | Owner | Expiry |
 |---|---|---|---|
-| `apply`, `cosmic-config`, `cosmic-config-derive`, `cosmic-settings-daemon`, `cosmic-theme`, `dnd`, `iced_accessibility`, `mime 0.1.0` | Upstream git crates ship no license field; source is MIT (COSMIC/iced ecosystem). `cargo-deny` clarifies them as MIT. | skea999 | 2027-01-21 |
-| Unmaintained advisories in the pinned libcosmic/iced graph (`basic-toml`, `rustybuzz`, `ttf-parser`, `zbus_names`, `zvariant`, `zvariant_derive`) | Pulled by the pinned libcosmic/iced graph; no maintained release exists at the current pin. Reviewed monthly with the toolchain update. Any advisory outside this list fails CI. | skea999 | 2027-01-21 |
-| `cargo audit` also reports `paste` (RUSTSEC-2024-0436) and `pin-utils` (RUSTSEC-2026-0441) | Windows-only backends in the lockfile; the musl target never compiles them (cargo-deny's target filter proves it). Ignored in the audit invocation only, never in `deny.toml`. | skea999 | 2027-01-21 |
-| Unsound advisories `lru 0.16.4` (RUSTSEC-2026-0253) and `memmap2 0.8.0` (RUSTSEC-2026-0186) | Reached through `cryoglyph`/`xkbcommon` inside the pinned libcosmic/iced graph; fixed only in versions that are incompatible with that pin. Reviewed monthly. | skea999 | 2027-01-21 |
+| `apply`, `cosmic-config`, `cosmic-config-derive`, `cosmic-theme`, `mime 0.1.0` (and other git crates with no license field) | Upstream git crates ship no license field; source is MIT (COSMIC/iced ecosystem). `cargo-deny` clarifies them as MIT. The COSMIC crates remain only as the theming target for COSMIC applications; the GUI itself uses iced. | skea999 | 2027-01-21 |
+| `iced-headerbar` 0.4.1 / `iced-gtk-theme` 0.1.0 | GPL-3.0-or-later crates linked into the `ursine` GUI binary. Ursine source stays ISC; the combined GUI binary is distributed under GPL-3.0-or-later with `THIRD-PARTY-NOTICES.md` and `LICENSES/GPL-3.0-or-later.txt` in the release tarball and flake package. | skea999 | 2027-03-30 |
+| Unmaintained advisories in the pinned iced graph (`ttf-parser` RUSTSEC-2026-0192, `rustybuzz` RUSTSEC-2026-0206) | Pulled by `iced` (SVG feature uses `resvg`/`usvg`) and font shaping; no maintained release exists at the current pin. Reviewed monthly with the toolchain update. Any advisory outside this list fails CI. | skea999 | 2027-01-21 |
+| Unsound advisory `lru 0.16.4` (RUSTSEC-2026-0253) | Reached through `cryoglyph` inside the pinned iced graph; fixed only in 0.18.2, incompatible with the pin. Reviewed monthly. | skea999 | 2027-01-21 |
+| `cargo audit` also reports `paste` (RUSTSEC-2024-0436) and platform-only crates | Windows-only backends in the lockfile; the musl target never compiles them (cargo-deny's target filter proves it). Ignored in the audit invocation only, never in `deny.toml`. | skea999 | 2027-01-21 |
 
 A new exception requires: rule/tool, file/line, reason, owner, expiry date
 (max 90 days), and the compensating control. Expired entries fail the review.

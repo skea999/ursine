@@ -1,9 +1,17 @@
 # Tasks — Ursine
 
-**Milestone**: v0.39.0 — perf + modals everywhere (2026-11-16)
-**Updated**: 2026-11-18 (0.39.2 released)
+**Milestone**: v0.51.0-dev — iced GUI switch (2026-12-30)
+**Updated**: 2026-12-30 (iced toolkit + responsive shell + child windows)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
+
+## 0.51.0-dev — iced toolkit switch (2026-12-30)
+
+- [x] Replace libcosmic with upstream iced 0.14 + `iced-headerbar` 0.4.1 + `iced-gtk-theme` 0.1.0 (ADR 0002).
+- [x] Responsive wide/compact/narrow shell, embedded themed SVG nav icons, shared GTK4 theme and appearance refresh.
+- [x] Child windows for confirmations, job output, package browsers/search and generations; copyable errors/job output.
+- [x] License metadata (`THIRD-PARTY-NOTICES.md`, GPL text, deny/flake/release package) and docs.
+- [ ] VM smoke on a display: header controls, child window lifecycle, narrow/compact/wide resize, theme refresh, copy controls.
 
 ## Release 0.49.0 — 2026-11-23
 
@@ -115,7 +123,7 @@ daemon + GUI + `ursinectl`:
   side = native-button removal + config writer + toggle.
 - [ ] Native three-button baseline (permanent): GTK `gtk-decoration-layout`
   and window-control restyle; KDE `[WM] ButtonsOnLeft` empty plus
-  `ButtonsOnRight=IAX`; Qt/Electron/libcosmic already show the trio; niri
+  `ButtonsOnRight=IAX`; Qt/Electron/iced-headerbar already show the trio; niri
   native minimize inert until `ursine-titlebar` (SPEC-theming §baseline).
 - [ ] Real FeralOS smoke with KDE/Qt (qt5ct/kwriteconfig5) and Wayle present.
 

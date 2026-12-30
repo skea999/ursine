@@ -90,37 +90,32 @@ impl LogsState {
         ));
 
         // Controls: line count, previous chunk, follow.
-        items.push(
-            row(vec![
-                text("Lines:").into(),
-                text_input("200", &self.lines_input)
-                    .on_input(Message::LogLinesChanged)
-                    .width(Length::Fixed(96.0))
-                    .into(),
-                button::text("Apply")
-                    .on_press_maybe((!self.busy).then_some(Message::LogLinesApply))
-                    .into(),
-                button::text("Load previous")
-                    .on_press_maybe(
-                        (self.has_before && !self.busy && self.start > 0)
-                            .then_some(Message::LogLoadPrevious),
-                    )
-                    .into(),
-                toggler(self.follow)
-                    .on_toggle(Message::LogFollowToggled)
-                    .into(),
-                text("Follow (tail -f)").into(),
-            ])
-            .spacing(8)
-            .align_y(cosmic::iced::Alignment::Center)
-            .into(),
-        );
+        items.push(ui::responsive_row(vec![
+            text("Lines:").into(),
+            text_input("200", &self.lines_input)
+                .on_input(Message::LogLinesChanged)
+                .width(Length::Fixed(96.0))
+                .into(),
+            button::text("Apply")
+                .on_press_maybe((!self.busy).then_some(Message::LogLinesApply))
+                .into(),
+            button::text("Load previous")
+                .on_press_maybe(
+                    (self.has_before && !self.busy && self.start > 0)
+                        .then_some(Message::LogLoadPrevious),
+                )
+                .into(),
+            toggler(self.follow)
+                .on_toggle(Message::LogFollowToggled)
+                .into(),
+            text("Follow (tail -f)").into(),
+        ]));
 
         if self.files.is_empty() {
             if !self.busy {
                 items.push(text("No log files found under /var/log.").into());
             }
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
 
         // File picker: every file found in /var/log (dynamic discovery —
@@ -134,30 +129,30 @@ impl LogsState {
             .selected
             .as_ref()
             .and_then(|sel| self.files.iter().position(|f| &f.path == sel));
-        items.push(dropdown(file_items, selected_index, Message::LogsFileSelected).into());
+        items.push(dropdown(
+            file_items,
+            selected_index,
+            Message::LogsFileSelected,
+        ));
 
         // Search: substring query over the whole file (daemon scans, jump
         // loads the chunk around the hit).
-        items.push(
-            row(vec![
-                text("Search:").into(),
-                text_input("keyword", &self.search_input)
-                    .on_input(Message::LogSearchQueryChanged)
-                    .width(Length::Fill)
-                    .into(),
-                button::text("Search")
-                    .on_press_maybe(
-                        (!self.busy
-                            && !self.searching
-                            && self.selected.is_some()
-                            && !self.search_input.trim().is_empty())
-                        .then_some(Message::LogSearchRun),
-                    )
-                    .into(),
-            ])
-            .spacing(8)
-            .into(),
-        );
+        items.push(ui::responsive_row(vec![
+            text("Search:").into(),
+            text_input("keyword", &self.search_input)
+                .on_input(Message::LogSearchQueryChanged)
+                .width(Length::Fill)
+                .into(),
+            button::text("Search")
+                .on_press_maybe(
+                    (!self.busy
+                        && !self.searching
+                        && self.selected.is_some()
+                        && !self.search_input.trim().is_empty())
+                    .then_some(Message::LogSearchRun),
+                )
+                .into(),
+        ]));
         if self.searching {
             items.push(text("Searching…").into());
         }
@@ -195,17 +190,17 @@ impl LogsState {
                 // overflows and the side scrollbar appears.
                 scrollable(
                     container(body)
-                        .class(cosmic::theme::Container::Background)
+                        .style(iced_gtk_theme::content_card)
                         .padding(4),
                 )
                 .height(Length::Fixed(420.0))
                 .width(Length::Fill)
-                .id(cosmic::iced::core::widget::Id::new(LOGS_SCROLL_ID))
+                .id(iced::widget::Id::new(LOGS_SCROLL_ID))
                 .into(),
             );
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

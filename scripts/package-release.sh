@@ -43,6 +43,8 @@ cp artifacts/target/x86_64-unknown-linux-musl/release/ursined \
   "$PKG/bin/"
 cp artifacts/target/release/ursine "$PKG/bin/"
 cp install.sh "$PKG/"
+cp LICENSE THIRD-PARTY-NOTICES.md "$PKG/"
+cp -R LICENSES "$PKG/"
 cp src/tools/ursine-activate.sh "$PKG/bin/ursine-activate"
 cp src/tools/ursine-deactivate.sh "$PKG/bin/ursine-deactivate"
 chmod 755 "$PKG/bin/ursine-activate" "$PKG/bin/ursine-deactivate"

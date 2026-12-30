@@ -5,7 +5,7 @@
 # Any clone fails the gate. Refactor the code, never raise the threshold.
 #
 # Dependencies: `cargo tree -d` is written to the run directory as a report.
-# Every duplicate version comes from the pinned libcosmic/iced git graph
+# Every duplicate version comes from the pinned iced/headerbar/theme graph
 # (png 0.17 + 0.18, xkbcommon 0.7 + 0.8, …); we cannot align them without an
 # upstream change. Nothing generated is committed, so there is no tolerated
 # list to keep: each run records the exact state in

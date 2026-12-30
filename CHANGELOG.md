@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Desktop GUI moved from libcosmic to upstream iced 0.14** (`iced-headerbar`
+  0.4.1 + `iced-gtk-theme` 0.1.0, ADR 0002): one `iced::daemon` owns the main
+  window and child windows; `iced-headerbar` draws frameless COSMIC-style
+  chrome in every window; `iced-gtk-theme` owns the full GTK4 appearance
+  reader, extended palette and widget styles (no local theme/parser and no
+  libcosmic fork).
+- **Responsive shell** matching desktop-settings ADR 0008: default `1080x720`,
+  minimum `640x480`; wide `>= 900 px` (`244 px` text sidebar, `24 px` padding,
+  `1040 px` centered card), compact `760..900 px` (`64 px` icon rail with
+  tooltips, `16 px` padding), narrow `< 760 px` (same rail, `12 px` padding,
+  stacked form rows). Navigation icons are embedded monochrome SVGs tinted
+  from the shared palette.
+- **Child windows for confirmations, job output, package browsers, search
+  results and generations** replace the single-window modal overlay. Child
+  resizes never change the main layout mode; failed confirmations keep their
+  window open; job output exposes Close only after completion.
+- **Errors and job output stay copyable** through explicit Copy controls;
+  copy output reads the job buffer on demand.
+- Theming appearance is cached and refreshed on focus and after a successful
+  theme apply (header buttons follow `Gtk4Appearance.buttons`).
+- **License metadata**: Ursine source remains ISC; the distributed `ursine`
+  GUI binary links GPL-3.0-or-later `iced-headerbar`/`iced-gtk-theme` and
+  ships `THIRD-PARTY-NOTICES.md` + `LICENSES/GPL-3.0-or-later.txt` in the
+  release tarball and flake package; daemon and CLI remain ISC.
+- `cargo update` refreshed the lockfile to clear new serde_json/yanked-crate
+  advisories and removed the old libcosmic advisory exceptions.
+
 ## [0.50.0] — 2026-11-29
 
 ### Added

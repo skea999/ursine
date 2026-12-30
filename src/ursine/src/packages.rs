@@ -1,7 +1,9 @@
 //! APK and Flatpak package panels.
 
-use cosmic::widget::{button, dropdown, row, settings, text, text_input};
-use cosmic::Element;
+use iced::widget::row;
+use iced::Element;
+
+use crate::widgets::{button, dropdown, settings, text, text_input};
 use ursine_api::{
     ApkPackage, ApkUpdate, FlatpakInfo, FlatpakPackage, FlatpakRefKind, FlatpakRemote,
 };
@@ -323,6 +325,18 @@ impl Default for PackagesState {
 }
 
 impl PackagesState {
+    /// Lightweight check used by the child-window scheduler without
+    /// building a package view model on every update.
+    pub(crate) fn has_pending_confirmation(&self) -> bool {
+        self.pending_pattern.is_some()
+            || self.pending_apk_repo_remove.is_some()
+            || self.pending_flatpak_remote_remove.is_some()
+            || self.pending_install.is_some()
+            || self.pending_remove.is_some()
+            || self.pending_orphans
+            || self.pending_update.is_some()
+    }
+
     pub fn open(&mut self, kind: PackageKind) {
         if self.kind != Some(kind) {
             self.kind = Some(kind);
@@ -623,13 +637,12 @@ impl PackagesState {
                 Some(usize::from(!self.system)),
                 Message::PackageScopeChanged,
             )
-            .into()
         } else {
             text("system-wide").into()
         };
         let scope = SectionVm {
             title: "Scope".to_string(),
-            items: vec![settings::item("Installation", installation).into()],
+            items: vec![settings::item("Installation", installation)],
         };
 
         // --- Maintenance (flatpak only; apk's check refreshes indexes) ---
@@ -644,8 +657,7 @@ impl PackagesState {
                     button::text("Remove orphans…").on_press_maybe(
                         (!self.action_busy).then_some(Message::PackageOrphansRequested),
                     ),
-                )
-                .into()],
+                )],
             }
         });
 
@@ -691,8 +703,7 @@ impl PackagesState {
                     Message::PackageInstallRemoteChanged(
                         choices.get(index).cloned().unwrap_or_default(),
                     )
-                })
-                .into()]
+                })]
             }
         } else {
             Vec::new()
@@ -775,35 +786,33 @@ impl PackagesState {
                         compact,
                     ));
                 }
-                repo_items.push(
-                    settings::item(
-                        "Add repository",
-                        row(vec![
-                            text_input("https://… or /media/…", self.apk_repo_url.clone())
-                                .on_input(Message::PackageApkRepoUrlChanged)
-                                .into(),
-                            text_input("mask tag (e.g. edge)", self.apk_repo_tag.clone())
-                                .on_input(Message::PackageApkRepoTagChanged)
-                                .into(),
-                            button::text("Add")
-                                .on_press_maybe(
-                                    (!self.busy
-                                        && !self.action_busy
-                                        && !self.apk_repo_url.trim().is_empty())
-                                    .then_some(Message::PackageApkRepoAdd),
-                                )
-                                .into(),
-                        ])
-                        .spacing(8),
-                    )
-                    .into(),
-                );
+                repo_items.push(settings::item(
+                    "Add repository",
+                    row(vec![
+                        text_input("https://… or /media/…", self.apk_repo_url.clone())
+                            .on_input(Message::PackageApkRepoUrlChanged)
+                            .into(),
+                        text_input("mask tag (e.g. edge)", self.apk_repo_tag.clone())
+                            .on_input(Message::PackageApkRepoTagChanged)
+                            .into(),
+                        button::text("Add")
+                            .on_press_maybe(
+                                (!self.busy
+                                    && !self.action_busy
+                                    && !self.apk_repo_url.trim().is_empty())
+                                .then_some(Message::PackageApkRepoAdd),
+                            )
+                            .into(),
+                    ])
+                    .spacing(8),
+                ));
             }
             PackageKind::Flatpak => {
                 if self.flatpak_remotes.is_empty() {
-                    repo_items.push(
-                        settings::item("Entries", text("No repositories configured.")).into(),
-                    );
+                    repo_items.push(settings::item(
+                        "Entries",
+                        text("No repositories configured."),
+                    ));
                 } else {
                     for remote in &self.flatpak_remotes {
                         let name = remote.name.clone();
@@ -820,30 +829,27 @@ impl PackagesState {
                         ));
                     }
                 }
-                repo_items.push(
-                    settings::item(
-                        "Add repository",
-                        row(vec![
-                            text_input("name", self.flatpak_remote_name.clone())
-                                .on_input(Message::FlatpakRemoteNameChanged)
-                                .into(),
-                            text_input("https://…", self.flatpak_remote_url.clone())
-                                .on_input(Message::FlatpakRemoteUrlChanged)
-                                .into(),
-                            button::text("Add")
-                                .on_press_maybe(
-                                    (!self.busy
-                                        && !self.action_busy
-                                        && !self.flatpak_remote_name.trim().is_empty()
-                                        && !self.flatpak_remote_url.trim().is_empty())
-                                    .then_some(Message::FlatpakRemoteAdd),
-                                )
-                                .into(),
-                        ])
-                        .spacing(8),
-                    )
-                    .into(),
-                );
+                repo_items.push(settings::item(
+                    "Add repository",
+                    row(vec![
+                        text_input("name", self.flatpak_remote_name.clone())
+                            .on_input(Message::FlatpakRemoteNameChanged)
+                            .into(),
+                        text_input("https://…", self.flatpak_remote_url.clone())
+                            .on_input(Message::FlatpakRemoteUrlChanged)
+                            .into(),
+                        button::text("Add")
+                            .on_press_maybe(
+                                (!self.busy
+                                    && !self.action_busy
+                                    && !self.flatpak_remote_name.trim().is_empty()
+                                    && !self.flatpak_remote_url.trim().is_empty())
+                                .then_some(Message::FlatpakRemoteAdd),
+                            )
+                            .into(),
+                    ])
+                    .spacing(8),
+                ));
             }
         }
         let repositories = SectionVm {

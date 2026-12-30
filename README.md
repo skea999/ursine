@@ -1,10 +1,10 @@
 # Ursine
 
-Ursine is the control center for FeralOS: a root `ursined` daemon and a
-libcosmic desktop client. The daemon reads system state live, runs package
-operations, and exposes a newline-delimited JSON protocol over a Unix socket.
-Authentication is a one-time shadow handshake (Webmin pattern); session
-tokens stay in RAM.
+Ursine is the control center for FeralOS: a root `ursined` daemon and an
+iced desktop client (`iced-headerbar` + `iced-gtk-theme`). The daemon reads
+system state live, runs package operations, and exposes a newline-delimited
+JSON protocol over a Unix socket. Authentication is a one-time shadow
+handshake (Webmin pattern); session tokens stay in RAM.
 
 ## Install with Nix
 
@@ -60,8 +60,9 @@ installed; `/etc/ursine` and logs are kept (`--purge` removes them).
 - `ursine-core` — module implementations: apk, flatpak, nix, shadow auth,
   btrfs, and runtime capability detection.
 - `ursine-api` — shared protocol and configuration types.
-- `ursine` — libcosmic desktop client; login, capability-gated home, and store
-  views.
+- `ursine` — iced desktop client; login, capability-gated home, and store
+  views. Responsive text-sidebar/icon-rail shell, GTK4-themed window chrome
+  and child windows for confirmations and long lists.
 - `src/web/` — static web assets served by the daemon.
 - `tests/` — integration tests.
 - `packaging/` and `install.sh` — systemd/OpenRC/dinit units, release staging,
@@ -77,4 +78,8 @@ instructions are in [docs/guides/getting-started.md](docs/guides/getting-started
 Release installation is covered in
 [docs/guides/installation.md](docs/guides/installation.md).
 
-License: ISC.
+License: Ursine source code is ISC (see `LICENSE`). The distributed `ursine`
+GUI binary links GPL-3.0-or-later `iced-headerbar` and `iced-gtk-theme`, so the
+combined GUI binary is distributed under GPL-3.0-or-later; see
+`THIRD-PARTY-NOTICES.md` and `LICENSES/GPL-3.0-or-later.txt`. The `ursined`
+daemon and `ursinectl` CLI remain ISC.

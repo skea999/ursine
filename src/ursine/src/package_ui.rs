@@ -7,13 +7,12 @@
 //! hidden by its visibility flag, so moving a line moves it in every
 //! manager and a future manager only fills data.
 
-use cosmic::iced::{Length, Pixels};
-use cosmic::widget::{
-    button, column, dialog, row, scrollable, selectable_text, settings, text, text_input, toggler,
-};
-use cosmic::Element;
+use iced::widget::{column, row, scrollable, toggler};
+use iced::{Element, Fill};
 
 use crate::app::Message;
+use crate::ui;
+use crate::widgets::{button, selectable_text, settings, text, text_input};
 
 // ---------------------------------------------------------------------------
 // Data contract
@@ -265,13 +264,13 @@ pub fn view<'a>(vm: PackageVm<'a>) -> Element<'a, Message> {
 
     let header = row(vec![
         text::title2(title).into(),
-        text("").width(Length::Fill).into(),
+        text("").width(Fill).into(),
         button::text(refresh.label)
             .on_press_maybe(refresh.armed.then_some(refresh.message))
             .into(),
     ])
     .spacing(12)
-    .width(Length::Fill);
+    .width(Fill);
 
     let mut items: Vec<Element<'a, Message>> = vec![header.into()];
     items.extend(status_items(error.as_deref(), message));
@@ -310,7 +309,7 @@ pub fn view<'a>(vm: PackageVm<'a>) -> Element<'a, Message> {
         }
     }
 
-    scrollable(column(items).spacing(16).padding(24)).into()
+    column(items).spacing(16).into()
 }
 
 // ---------------------------------------------------------------------------
@@ -322,7 +321,7 @@ pub fn view<'a>(vm: PackageVm<'a>) -> Element<'a, Message> {
 fn status_items(error: Option<&str>, message: Option<&str>) -> Vec<Element<'static, Message>> {
     let mut items = Vec::new();
     if let Some(error) = error {
-        items.push(selectable_text(error.to_string()).into());
+        items.push(ui::copyable_text(error.to_string()));
     }
     if let Some(message) = message {
         items.push(
@@ -392,7 +391,7 @@ fn pattern_section(spec: PatternSection) -> Element<'static, Message> {
             "Regex",
             text_input("Regex, e.g. ^python", spec.regex)
                 .on_input(spec.on_input)
-                .width(Length::Fill),
+                .width(Fill),
         ))
         .add(settings::item(
             "Actions",
@@ -432,14 +431,13 @@ fn update_control_items(
         settings::item(
             "Check updates automatically",
             toggler(auto).on_toggle(on_toggle),
-        )
-        .into(),
-        settings::item("Packages to update", number).into(),
+        ),
+        settings::item("Packages to update", number),
     ];
     if let Some(note) = index_note {
-        items.push(settings::item("Package index", text(note)).into());
+        items.push(settings::item("Package index", text(note)));
     }
-    items.push(settings::item("Refresh", refresh).into());
+    items.push(settings::item("Refresh", refresh));
     items
 }
 
@@ -464,15 +462,14 @@ pub fn repository_row(
                 row(actions).spacing(8).into(),
             ])
             .spacing(6),
-        )
-        .into();
+        );
     }
     let mut cells: Vec<Element<'_, Message>> = Vec::with_capacity(actions.len() + 1);
     if let Some(detail) = detail {
-        cells.push(selectable_text(detail).width(Length::Fill).into());
+        cells.push(selectable_text(detail).width(Fill).into());
     }
     cells.extend(actions);
-    settings::item(title, row(cells).spacing(8)).into()
+    settings::item(title, row(cells).spacing(8))
 }
 
 // ---------------------------------------------------------------------------
@@ -498,7 +495,7 @@ fn package_row<'a>(
 ) -> Element<'a, Message> {
     let identity = column(vec![selectable_text(title).into(), description])
         .spacing(2)
-        .width(Length::Fill);
+        .width(Fill);
     if compact {
         return column(vec![identity.into(), action]).spacing(6).into();
     }
@@ -538,7 +535,7 @@ fn list_section(list: ListVm<'_>, show_title: bool) -> Element<'_, Message> {
             "Filter",
             text_input("Type to filter…", filter.value.clone())
                 .on_input(filter.on_input)
-                .width(Length::Fill),
+                .width(Fill),
         ));
     }
     if list.page_count > 1 {
@@ -630,7 +627,7 @@ fn search_section(vm: SearchVm<'_>) -> Element<'_, Message> {
 
     let mut input = text_input(query_placeholder, query).on_input(on_query_input);
     if let Some(submit) = query_submit {
-        input = input.on_submit(move |_| submit.clone());
+        input = input.on_submit(submit);
     }
     section = section.add(settings::item(
         "Query",
@@ -686,60 +683,49 @@ fn compact_generations_section(title: String, browse: Message) -> Element<'stati
         .into()
 }
 
-/// Half-page modal with an internal scroll — the browser for long
-/// lists (rendered by `Application::dialog`, centered over the page).
-fn browser_dialog(
+/// Browser content shown in a child window (title lives in the `HeaderBar`).
+fn browser_content(
     title: String,
     content: Element<'_, Message>,
     close: Message,
 ) -> Element<'_, Message> {
-    dialog()
-        .title(title)
-        .control(scrollable(content).height(Length::Fill))
-        .secondary_action(button::text("Close").on_press(close))
-        .width(Length::Fixed(900.0))
-        .max_height(Pixels(600.0))
-        .into()
+    column![
+        text::title3(title),
+        scrollable(content).height(Fill),
+        row![button::text("Close").on_press(close)].spacing(8),
+    ]
+    .spacing(12)
+    .width(Fill)
+    .height(Fill)
+    .into()
 }
 
-/// All pending confirmations of the active manager in ONE modal —
-/// never inline, never at the page top (user decision). A single
-/// confirmation keeps its own title; stacked ones share "Confirm".
+/// All pending confirmations of the active manager in ONE child window.
+/// A single confirmation keeps its own title; stacked ones share "Confirm".
 pub fn confirm_dialog(confirms: Vec<ConfirmVm<'_>>) -> Element<'_, Message> {
-    let title = confirms
-        .first()
-        .filter(|_| confirms.len() == 1)
-        .map_or_else(|| "Confirm".to_string(), |confirm| confirm.title.clone());
     let blocks: Vec<Element<'_, Message>> = confirms.into_iter().map(confirm_block).collect();
-    dialog()
-        .title(title)
-        .control(column(blocks).spacing(12))
-        .width(Length::Fixed(900.0))
-        .max_height(Pixels(600.0))
-        .into()
+    column(blocks).spacing(12).padding(12).width(Fill).into()
 }
 
-/// Job progress in the SAME modal slot the confirmation just used:
-/// the window transitions confirm → output after Confirm.
+/// Job progress content shown in its child window.
 pub fn progress_dialog(title: String, content: Element<'_, Message>) -> Element<'_, Message> {
-    dialog()
-        .title(title)
-        .control(content)
-        .width(Length::Fixed(900.0))
-        .max_height(Pixels(600.0))
+    column![text::title3(title), content]
+        .spacing(10)
+        .padding(12)
+        .width(Fill)
         .into()
 }
 
-/// The installed/search list as a half-page browser dialog.
+/// The installed/search list as browser child-window content.
 pub fn list_dialog(list: ListVm<'_>, close: Message) -> Element<'_, Message> {
     let title = list.title.clone();
-    browser_dialog(title, list_section(list, false), close)
+    browser_content(title, list_section(list, false), close)
 }
 
-/// The nix generations as a half-page browser dialog.
+/// The nix generations as browser child-window content.
 pub fn generations_dialog(section: SectionVm<'_>, close: Message) -> Element<'_, Message> {
     let title = section.title.clone();
-    browser_dialog(title, column(section.items).spacing(8).into(), close)
+    browser_content(title, column(section.items).spacing(8).into(), close)
 }
 
 #[cfg(test)]

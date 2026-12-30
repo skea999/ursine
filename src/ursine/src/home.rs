@@ -221,7 +221,7 @@ impl HomeState {
         }
 
         if let Some(error) = &self.error {
-            items.push(selectable_text(error.clone()).into());
+            items.push(ui::copyable_text(error.clone()));
         }
 
         let mut modules = settings::section().title("Modules");
@@ -233,7 +233,7 @@ impl HomeState {
         }
         items.push(modules.into());
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 
     fn module_status(

@@ -153,7 +153,7 @@ impl Fail2banState {
             if !self.busy {
                 items.push(text("Login protection state could not be loaded.").into());
             }
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         };
         if !status.running {
             items.push(
@@ -168,7 +168,7 @@ impl Fail2banState {
         }
         items.push(self.ban_form(idle));
         items.push(self.settings_form(idle));
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 
     fn ban_form(&self, idle: bool) -> Element<'_, Message> {

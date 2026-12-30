@@ -116,7 +116,7 @@ impl ScannersState {
             );
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

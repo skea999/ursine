@@ -8,7 +8,7 @@ pub struct LoginState {
     pub busy: bool,
     pub error: Option<String>,
     /// Password field id: focused on entry so typing works immediately.
-    pub password_id: cosmic::widget::Id,
+    pub password_id: iced::widget::Id,
 }
 
 impl Default for LoginState {
@@ -18,7 +18,7 @@ impl Default for LoginState {
             password: String::new(),
             busy: false,
             error: None,
-            password_id: cosmic::widget::Id::unique(),
+            password_id: iced::widget::Id::unique(),
         }
     }
 }
@@ -37,18 +37,18 @@ impl LoginState {
             text("Sign in to administer this machine.").into(),
             text_input("User name", self.user.clone())
                 .on_input(Message::UserChanged)
-                .on_submit(|_| Message::SignIn)
+                .on_submit(Message::SignIn)
                 .into(),
             text_input("Password", self.password.clone())
-                .password()
+                .secure(true)
                 .id(self.password_id.clone())
                 .on_input(Message::PasswordChanged)
-                .on_submit(|_| Message::SignIn)
+                .on_submit(Message::SignIn)
                 .into(),
         ];
 
         if let Some(error) = &self.error {
-            items.push(selectable_text(error.clone()).into());
+            items.push(ui::copyable_text(error.clone()));
         }
         if self.busy {
             items.push(text("Signing in…").into());

@@ -48,7 +48,7 @@ impl FirewallState {
         ));
 
         let Some(status) = &self.status else {
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         };
         if !status.running {
             items.push(
@@ -57,7 +57,7 @@ impl FirewallState {
                     .add(settings::item("State", text("firewalld is not running.")))
                     .into(),
             );
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
 
         let zones = status
@@ -204,7 +204,7 @@ impl FirewallState {
             items.push(section.into());
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

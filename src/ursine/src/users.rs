@@ -129,13 +129,13 @@ impl UsersState {
                     .add(settings::item(
                         "New password",
                         text_input("new password", self.password.clone())
-                            .password()
+                            .secure(true)
                             .on_input(Message::UserPasswordChanged),
                     ))
                     .add(settings::item(
                         "Confirm password",
                         text_input("repeat password", self.password_confirm.clone())
-                            .password()
+                            .secure(true)
                             .on_input(Message::UserPasswordConfirmChanged),
                     ))
                     .add(settings::item(
@@ -165,7 +165,7 @@ impl UsersState {
             );
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

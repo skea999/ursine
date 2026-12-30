@@ -71,7 +71,7 @@ allows without an exception entry.
 2. **Dependency graph — report.** `cargo tree -d` is written to
    `artifacts/container-dev/<timestamp>/duplicates/dependency-duplicates.txt`
    and its count is printed. Every duplicate version comes from the pinned
-   libcosmic/iced graph (`png` 0.17 + 0.18, `xkbcommon` 0.7 + 0.8, …) and
+   pinned iced/headerbar/theme graph (`png`, `xkbcommon`, `resvg`, …) and
    cannot be aligned without an upstream release. A committed baseline is not
    an option: it would be generated state in the repository and it would
    legitimise versions we cannot remove.

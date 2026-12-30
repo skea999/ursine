@@ -1,7 +1,7 @@
 //! Theming screen: uniform desktop theme from the shell config (SPEC-theming).
 
 use crate::prelude::*;
-use cosmic::iced::widget::container::Style as ContainerStyle;
+use iced::widget::container::Style as ContainerStyle;
 use ursine_api::{ThemeApplyReport, ThemeSnapshot, ThemingStatus};
 
 use crate::package_ui::{text_row, ConfirmVm};
@@ -54,11 +54,11 @@ impl ThemingState {
             if !self.busy && self.error.is_none() {
                 items.push(text(INACTIVE_HINT).into());
             }
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         };
         if !status.available {
             items.push(text(INACTIVE_HINT).into());
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
 
         if let Some(snapshot) = &self.snapshot {
@@ -89,13 +89,10 @@ impl ThemingState {
             .collect();
         items.push(column(target_rows).spacing(4).into());
 
-        items.push(
-            settings::item(
-                "Show minimize button",
-                toggler(self.show_minimize).on_toggle(Message::ThemingMinimizeToggled),
-            )
-            .into(),
-        );
+        items.push(settings::item(
+            "Show minimize button",
+            toggler(self.show_minimize).on_toggle(Message::ThemingMinimizeToggled),
+        ));
         if !self.confirm_apply {
             items.push(
                 button::suggested("Apply theme everywhere")
@@ -171,11 +168,11 @@ impl ThemingState {
                 .spacing(4),
             )
             .padding(12)
-            .class(cosmic::theme::Container::Background)
+            .style(iced_gtk_theme::content_card)
             .into(),
         );
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 
@@ -192,19 +189,23 @@ fn snapshot_card(snapshot: &ThemeSnapshot) -> Element<'_, Message> {
             0.7152f64.mul_add(f64::from(color.g), 0.2126 * f64::from(color.r)),
         );
         let ink = if luminance > 0.5 {
-            cosmic::iced::Color::BLACK
+            iced::Color::BLACK
         } else {
-            cosmic::iced::Color::WHITE
+            iced::Color::WHITE
         };
         container(
             column(vec![
-                text(label.to_string()).class(ink).into(),
-                text(hex.to_string()).class(ink).into(),
+                text(label.to_string())
+                    .style(move |_| iced::widget::text::Style { color: Some(ink) })
+                    .into(),
+                text(hex.to_string())
+                    .style(move |_| iced::widget::text::Style { color: Some(ink) })
+                    .into(),
             ])
             .spacing(2),
         )
         .style(move |_| ContainerStyle {
-            background: Some(cosmic::iced::Background::Color(color)),
+            background: Some(iced::Background::Color(color)),
             ..Default::default()
         })
         .padding(8)
@@ -216,6 +217,25 @@ fn snapshot_card(snapshot: &ThemeSnapshot) -> Element<'_, Message> {
         || "system default".to_string(),
         |cursor| format!("{} ({}px)", cursor.name, cursor.size),
     );
+    let swatch_rows = column(vec![
+        row(vec![
+            swatch("background", &c.background),
+            swatch("foreground", &c.foreground),
+            swatch("primary", &c.primary),
+            swatch("surface", &c.surface),
+        ])
+        .spacing(4)
+        .into(),
+        row(vec![
+            swatch("error", &c.error),
+            swatch("success", &c.success),
+            swatch("warning", &c.warning),
+            swatch("outline", &c.outline),
+        ])
+        .spacing(4)
+        .into(),
+    ])
+    .spacing(4);
     column(vec![
         text(format!(
             "Source: {} — theme “{}” ({})",
@@ -224,18 +244,7 @@ fn snapshot_card(snapshot: &ThemeSnapshot) -> Element<'_, Message> {
             if snapshot.dark { "dark" } else { "light" }
         ))
         .into(),
-        row(vec![
-            swatch("background", &c.background),
-            swatch("foreground", &c.foreground),
-            swatch("primary", &c.primary),
-            swatch("surface", &c.surface),
-            swatch("error", &c.error),
-            swatch("success", &c.success),
-            swatch("warning", &c.warning),
-            swatch("outline", &c.outline),
-        ])
-        .spacing(4)
-        .into(),
+        swatch_rows.into(),
         text(format!(
             "Fonts: {} / {} (weight {}, scale {}); cursor: {cursor}; radius: {}",
             snapshot.fonts.ui,
@@ -253,14 +262,14 @@ fn snapshot_card(snapshot: &ThemeSnapshot) -> Element<'_, Message> {
 }
 
 /// `#rrggbb` / `#rrggbbaa` → iced color (invalid input falls back to gray).
-fn parse_hex_color(hex: &str) -> cosmic::iced::Color {
+fn parse_hex_color(hex: &str) -> iced::Color {
     let body = hex.trim_start_matches('#');
     let channel = |i: usize| -> f32 {
         u8::from_str_radix(body.get(i..i + 2).unwrap_or("7f"), 16)
             .map_or(0.5, |v| f32::from(v) / 255.0)
     };
     let alpha = if body.len() == 8 { channel(6) } else { 1.0 };
-    cosmic::iced::Color {
+    iced::Color {
         r: channel(0),
         g: channel(2),
         b: channel(4),

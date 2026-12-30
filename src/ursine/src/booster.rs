@@ -2,7 +2,7 @@
 //! plus the regenerate button that runs the distro's kernel hooks.
 
 use crate::prelude::*;
-use cosmic::widget::text::monotext;
+use crate::widgets::text::monotext;
 use ursine_api::{BoosterConfig, BoosterConfigPatch};
 
 use crate::package_ui::{text_row, ConfirmVm};
@@ -166,11 +166,11 @@ impl BoosterState {
         ));
         if self.busy {
             items.push(text("Reading /etc/booster.yaml…").into());
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
         if !self.loaded {
             items.push(text("/etc/booster.yaml could not be loaded.").into());
-            return scrollable(column(items).spacing(16).padding(24)).into();
+            return column(items).spacing(16).into();
         }
         if !self.exists {
             items.push(text("No /etc/booster.yaml yet — Save creates it.").into());
@@ -221,14 +221,14 @@ impl BoosterState {
             );
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 
 fn container_mono(body: &str) -> Element<'_, Message> {
-    use cosmic::widget::container;
+    use iced::widget::container;
     container(monotext(body.to_string()))
-        .class(cosmic::theme::Container::Background)
+        .style(iced_gtk_theme::content_card)
         .padding(8)
         .into()
 }

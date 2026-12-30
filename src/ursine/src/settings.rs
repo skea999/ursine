@@ -118,10 +118,10 @@ impl SettingsState {
         let mut items = vec![ui::header_with("Settings", Vec::new())];
 
         if let Some(error) = caps_error {
-            items.push(selectable_text(error).into());
+            items.push(ui::copyable_text(error.to_string()));
         }
         if let Some(error) = &self.error {
-            items.push(selectable_text(error.clone()).into());
+            items.push(ui::copyable_text(error.clone()));
             if self.config.is_none() && !self.config_busy {
                 items.push(button::text("Retry").on_press(Message::OpenSettings).into());
             }
@@ -188,7 +188,7 @@ impl SettingsState {
             items.push(text("Saving module mode…").into());
         }
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 
     /// Segmented buttons (Auto / On / Off): the active state is the

@@ -1,7 +1,13 @@
 //! Application state, message loop and screen routing.
 
-use cosmic::iced::Length;
-use cosmic::{Element, Task};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use iced::widget::{button as iced_button, column, container, row, scrollable, svg, text, tooltip};
+use iced::{window, Alignment, Color, Element, Fill, Length, Size, Task, Theme};
+use iced_gtk_theme as theme;
+use iced_headerbar::{read_gtk4_appearance, Gtk4Appearance, HeaderBar, WindowButton};
 use ursine_api::{
     validate_installable, Action, ApiError, ApkPackage, ApparmorCheck, ApparmorOutput,
     ApparmorProfileFile, ApparmorView, BoosterConfig, BoosterRegenerateReport, Capability,
@@ -35,7 +41,35 @@ use crate::snapshots::{SnapAction, SnapSetting, SnapshotsState};
 use crate::store::{PendingStoreAction, StoreAction, StoreScope, StoreState};
 use crate::theming::ThemingState;
 use crate::tracee::TraceeState;
+use crate::ui::{self, LayoutMode};
 use crate::users::UsersState;
+use crate::widgets::button;
+
+const ICON_BRAND: &[u8] = include_bytes!("../assets/icons/nav/brand.svg");
+const ICON_OVERVIEW: &[u8] = include_bytes!("../assets/icons/nav/overview.svg");
+const ICON_PACKAGES: &[u8] = include_bytes!("../assets/icons/nav/packages.svg");
+const ICON_PRINTERS: &[u8] = include_bytes!("../assets/icons/nav/printers.svg");
+const ICON_SCANNERS: &[u8] = include_bytes!("../assets/icons/nav/scanners.svg");
+const ICON_FIREWALL: &[u8] = include_bytes!("../assets/icons/nav/firewall.svg");
+const ICON_SERVICES: &[u8] = include_bytes!("../assets/icons/nav/services.svg");
+const ICON_DISKS: &[u8] = include_bytes!("../assets/icons/nav/disks.svg");
+const ICON_BLUETOOTH: &[u8] = include_bytes!("../assets/icons/nav/bluetooth.svg");
+const ICON_NETWORK: &[u8] = include_bytes!("../assets/icons/nav/network.svg");
+const ICON_SNAPSHOTS: &[u8] = include_bytes!("../assets/icons/nav/snapshots.svg");
+const ICON_USERS: &[u8] = include_bytes!("../assets/icons/nav/users.svg");
+const ICON_NIRI: &[u8] = include_bytes!("../assets/icons/nav/niri.svg");
+const ICON_THEMING: &[u8] = include_bytes!("../assets/icons/nav/theming.svg");
+const ICON_LOGS: &[u8] = include_bytes!("../assets/icons/nav/logs.svg");
+const ICON_CRONTAB: &[u8] = include_bytes!("../assets/icons/nav/crontab.svg");
+const ICON_BOOSTER: &[u8] = include_bytes!("../assets/icons/nav/booster.svg");
+const ICON_APPARMOR: &[u8] = include_bytes!("../assets/icons/nav/apparmor.svg");
+const ICON_TRACEE: &[u8] = include_bytes!("../assets/icons/nav/tracee.svg");
+const ICON_AUDITD: &[u8] = include_bytes!("../assets/icons/nav/auditd.svg");
+const ICON_FAIL2BAN: &[u8] = include_bytes!("../assets/icons/nav/fail2ban.svg");
+const ICON_AIDE: &[u8] = include_bytes!("../assets/icons/nav/aide.svg");
+const ICON_LYNIS: &[u8] = include_bytes!("../assets/icons/nav/lynis.svg");
+const ICON_SETTINGS: &[u8] = include_bytes!("../assets/icons/nav/settings.svg");
+const ICON_SIGNOUT: &[u8] = include_bytes!("../assets/icons/nav/signout.svg");
 
 /// Live session. The token stays in RAM: never written to disk, never logged.
 struct Session {
@@ -142,8 +176,26 @@ enum Screen {
     Lynis,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowKind {
+    Main,
+    Confirm,
+    Job,
+    Browser(BrowserKind),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BrowserKind {
+    PackageList,
+    PackageSearch,
+    StoreList,
+    StoreSearch,
+    Generations,
+}
+
+type NavEntry = (&'static str, &'static [u8], Screen, bool, bool, Message);
+
 pub struct App {
-    core: cosmic::Core,
     login: LoginState,
     home: HomeState,
     settings: SettingsState,
@@ -171,10 +223,16 @@ pub struct App {
     aide: AideState,
     lynis: LynisState,
     screen: Screen,
-    /// Sidebar collapsed to icons only (modern software-center rail).
-    nav_collapsed: bool,
-    /// Last window width in logical pixels (responsive breakpoints).
-    window_width: f32,
+    /// Live main window.
+    main_window: Option<window::Id>,
+    windows: BTreeMap<window::Id, WindowKind>,
+    window_maximized: BTreeMap<window::Id, bool>,
+    main_window_width: f32,
+    system_appearance: Gtk4Appearance,
+    resolved_theme: Theme,
+    appearance_fingerprint: Option<AppearanceFingerprint>,
+    appearance_generation: u64,
+    opening_modal: Option<WindowKind>,
     /// Password focus still to be confirmed once the widget tree exists.
     login_focus_pending: bool,
     session: Option<Session>,
@@ -185,13 +243,39 @@ pub struct App {
     job: Option<JobView>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AppearanceFingerprint {
+    settings: Option<(SystemTime, u64)>,
+    css: Option<(SystemTime, u64)>,
+}
+
 #[derive(Debug, Clone)]
 pub enum Message {
     UserChanged(String),
     PasswordChanged(String),
     SignIn,
     SignInResult(Result<AuthSession, ApiError>),
-    WindowEvent(cosmic::iced::window::Id, cosmic::iced::window::Event),
+    WindowOpened(window::Id),
+    ChildOpened(window::Id, WindowKind),
+    WindowClosed(window::Id),
+    WindowCloseRequested(window::Id),
+    WindowResized(window::Id, Size),
+    WindowFocused(window::Id),
+    WindowMaximizedLoaded {
+        window: window::Id,
+        maximized: bool,
+    },
+    HeaderDrag(window::Id),
+    HeaderMinimize(window::Id),
+    HeaderMaximize(window::Id),
+    HeaderClose(window::Id),
+    RefreshSystemAppearance,
+    SystemAppearanceLoaded {
+        generation: u64,
+        appearance: Box<Gtk4Appearance>,
+    },
+    CopyText(String),
+    CopyJobOutput,
     CapabilitiesLoaded(u64, Result<Vec<CapabilityReport>, ApiError>),
     RefreshCapabilities,
     StatusLoaded(u64, Result<client::SystemStatus, ApiError>),
@@ -411,7 +495,6 @@ pub enum Message {
     PackageFlatpakSearchLoaded(u64, Result<Vec<FlatpakPackage>, ApiError>),
     PackageActionFinished(u64, String, Result<serde_json::Value, ApiError>),
     BackHome,
-    ToggleSidebar,
     SnapshotsLoaded(u64, Result<Box<client::SnapshotPage>, ApiError>),
     RefreshSnapshots,
     SnapshotSectionChanged(String),
@@ -746,27 +829,85 @@ pub enum Message {
     SignOut,
 }
 
-impl cosmic::Application for App {
-    type Executor = cosmic::executor::Default;
-    type Flags = ();
-    type Message = Message;
+/// Start the iced daemon. One process owns the main window and all child
+/// windows; `ursined` still owns every decision.
+pub fn run() -> iced::Result {
+    iced::daemon(App::new, App::update, App::view)
+        .title(App::window_title)
+        .theme(App::theme)
+        .style(|_, theme| iced::theme::Style {
+            background_color: Color::TRANSPARENT,
+            text_color: theme.palette().text,
+        })
+        .subscription(App::subscription)
+        .run()
+}
 
-    const APP_ID: &'static str = "org.feralos.Ursine";
+fn config_home() -> Option<PathBuf> {
+    let xdg = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
+    xdg.or_else(|| {
+        std::env::var_os("HOME")
+            .filter(|value| !value.is_empty())
+            .map(|home| PathBuf::from(home).join(".config"))
+    })
+}
 
-    fn core(&self) -> &cosmic::Core {
-        &self.core
+fn read_system_appearance() -> Gtk4Appearance {
+    config_home()
+        .filter(|root| root.is_absolute())
+        .map_or_else(Gtk4Appearance::default, |root| read_gtk4_appearance(&root))
+}
+
+fn file_fingerprint(path: &Path) -> Option<(SystemTime, u64)> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
+}
+
+fn appearance_fingerprint() -> Option<AppearanceFingerprint> {
+    let root = config_home()?;
+    let gtk4 = root.join("gtk-4.0");
+    Some(AppearanceFingerprint {
+        settings: file_fingerprint(&gtk4.join("settings.ini")),
+        css: file_fingerprint(&gtk4.join("gtk.css")),
+    })
+}
+
+fn main_window_settings(appearance: &Gtk4Appearance) -> window::Settings {
+    window::Settings {
+        size: Size::new(ui::MAIN_WINDOW_WIDTH, ui::MAIN_WINDOW_HEIGHT),
+        min_size: Some(Size::new(ui::MAIN_MIN_WIDTH, ui::MAIN_MIN_HEIGHT)),
+        decorations: false,
+        transparent: true,
+        exit_on_close_request: false,
+        closeable: appearance.buttons.contains(WindowButton::Close),
+        minimizable: appearance.buttons.contains(WindowButton::Minimize),
+        ..window::Settings::default()
     }
+}
 
-    fn core_mut(&mut self) -> &mut cosmic::Core {
-        &mut self.core
+fn child_window_settings(appearance: &Gtk4Appearance, size: (f32, f32)) -> window::Settings {
+    window::Settings {
+        size: Size::new(size.0, size.1),
+        min_size: Some(Size::new(260.0, 160.0)),
+        decorations: false,
+        transparent: true,
+        exit_on_close_request: false,
+        closeable: appearance.buttons.contains(WindowButton::Close),
+        minimizable: appearance.buttons.contains(WindowButton::Minimize),
+        ..window::Settings::default()
     }
+}
 
-    fn init(
-        core: cosmic::Core,
-        _flags: Self::Flags,
-    ) -> (Self, Task<cosmic::Action<Self::Message>>) {
+impl App {
+    fn new() -> (Self, Task<Message>) {
+        let system_appearance = read_system_appearance();
+        let resolved_theme = theme::theme_for_appearance(&system_appearance);
+        let fingerprint = appearance_fingerprint();
+        let (main_window, open) = window::open(main_window_settings(&system_appearance));
+        ui::set_window_width(ui::MAIN_WINDOW_WIDTH);
         let app = Self {
-            core,
             login: LoginState::default(),
             home: HomeState::default(),
             settings: SettingsState::default(),
@@ -794,20 +935,33 @@ impl cosmic::Application for App {
             aide: AideState::default(),
             lynis: LynisState::default(),
             screen: Screen::Home,
-            nav_collapsed: false,
-            window_width: 1200.0,
+            main_window: Some(main_window),
+            windows: BTreeMap::from([(main_window, WindowKind::Main)]),
+            window_maximized: BTreeMap::from([(main_window, false)]),
+            main_window_width: ui::MAIN_WINDOW_WIDTH,
+            system_appearance,
+            resolved_theme,
+            appearance_fingerprint: fingerprint,
+            appearance_generation: 0,
+            opening_modal: None,
             login_focus_pending: true,
             session: None,
             epoch: 0,
             job: None,
         };
         // Focus the password field so the first keystroke lands in it.
-        let focus = cosmic::widget::text_input::focus::<Message>(app.login.password_id.clone())
-            .map(cosmic::Action::App);
-        (app, focus)
+        let focus = iced::widget::operation::focus::<Message>(app.login.password_id.clone());
+        let open = open.map(Message::WindowOpened);
+        (app, Task::batch([open, focus]))
     }
 
-    fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
+    fn update(&mut self, message: Message) -> Task<Message> {
+        let task = self.handle_message(message);
+        let sync = self.sync_windows();
+        Task::batch([task, sync])
+    }
+
+    fn handle_message(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::UserChanged(user) => self.login.user = user,
             Message::PasswordChanged(password) => self.login.password = password,
@@ -1259,8 +1413,7 @@ impl cosmic::Application for App {
                         )
                         .await;
                         Message::NetworkIpv4Finished(epoch, result)
-                    })
-                    .map(cosmic::Action::App);
+                    });
                 } else if let Some(form) = self.network.ipv4.as_mut() {
                     form.confirm = true;
                 }
@@ -2117,7 +2270,6 @@ impl cosmic::Application for App {
                 return self.finish_niri_validate(epoch, result)
             }
             Message::BackHome => self.screen = Screen::Home,
-            Message::ToggleSidebar => self.nav_collapsed = !self.nav_collapsed,
             Message::StoreLoaded(epoch, scope, result) => {
                 return self.finish_store(epoch, scope, result)
             }
@@ -2280,150 +2432,488 @@ impl cosmic::Application for App {
                 self.sign_out();
                 // Back on the login screen: focus the password again.
                 self.login_focus_pending = true;
-                return cosmic::widget::text_input::focus::<Message>(
-                    self.login.password_id.clone(),
-                )
-                .map(cosmic::Action::App);
+                return iced::widget::operation::focus::<Message>(self.login.password_id.clone());
             }
-            Message::WindowEvent(_id, event) => {
-                // `init` cannot focus a widget before the first layout: retry
-                // on the first real window event so the cursor is already in
-                // the password field when Ursine opens.
-                let ready = matches!(
-                    event,
-                    cosmic::iced::window::Event::Opened { .. }
-                        | cosmic::iced::window::Event::Resized(_)
-                        | cosmic::iced::window::Event::Focused
-                );
-                if ready && self.session.is_none() && self.login_focus_pending {
-                    self.login_focus_pending = false;
-                    return cosmic::widget::text_input::focus::<Message>(
-                        self.login.password_id.clone(),
-                    )
-                    .map(cosmic::Action::App);
+            Message::CopyText(value) => return iced::clipboard::write(value),
+            Message::CopyJobOutput => {
+                if let Some(job) = &self.job {
+                    return iced::clipboard::write(job.buffer.clone());
                 }
             }
+            Message::WindowOpened(id) => return Self::check_window_maximized(id),
+            Message::ChildOpened(id, kind) => {
+                self.windows.insert(id, kind);
+                if self.opening_modal == Some(kind) {
+                    self.opening_modal = None;
+                }
+                self.window_maximized.insert(id, false);
+                return Self::check_window_maximized(id);
+            }
+            Message::WindowClosed(id) => return self.handle_window_closed(id),
+            Message::WindowCloseRequested(id) | Message::HeaderClose(id) => {
+                return self.request_window_close(id);
+            }
+            Message::WindowResized(id, size) => {
+                let mut task = Task::none();
+                if self.main_window == Some(id) {
+                    self.main_window_width = size.width;
+                    ui::set_window_width(size.width);
+                    if self.session.is_none() && self.login_focus_pending {
+                        self.login_focus_pending = false;
+                        task = iced::widget::operation::focus::<Message>(
+                            self.login.password_id.clone(),
+                        );
+                    }
+                }
+                return Task::batch([task, Self::check_window_maximized(id)]);
+            }
+            Message::WindowFocused(id) => {
+                let mut tasks = vec![self.refresh_appearance(), Self::check_window_maximized(id)];
+                if self.session.is_none() && self.login_focus_pending {
+                    self.login_focus_pending = false;
+                    tasks.push(iced::widget::operation::focus::<Message>(
+                        self.login.password_id.clone(),
+                    ));
+                }
+                return Task::batch(tasks);
+            }
+            Message::WindowMaximizedLoaded { window, maximized } => {
+                self.window_maximized.insert(window, maximized);
+            }
+            Message::HeaderDrag(id) => return window::drag(id),
+            Message::HeaderMinimize(id) => return window::minimize(id, true),
+            Message::HeaderMaximize(id) => return self.toggle_window_maximized(id),
+            Message::RefreshSystemAppearance => return self.refresh_appearance(),
+            Message::SystemAppearanceLoaded {
+                generation,
+                appearance,
+            } => return self.handle_appearance_loaded(generation, *appearance),
         }
         Task::none()
     }
 
-    fn subscription(&self) -> cosmic::iced::Subscription<Message> {
-        let mut subscriptions = Vec::new();
-        if self.session.is_none() && self.login_focus_pending {
-            subscriptions.push(
-                cosmic::iced::window::events().map(|(id, event)| Message::WindowEvent(id, event)),
-            );
-        }
+    fn subscription(&self) -> iced::Subscription<Message> {
+        let mut subscriptions = vec![
+            window::close_events().map(Message::WindowClosed),
+            window::close_requests().map(Message::WindowCloseRequested),
+            window::events().filter_map(|(id, event)| match event {
+                window::Event::Focused => Some(Message::WindowFocused(id)),
+                window::Event::Resized(size) | window::Event::Opened { size, .. } => {
+                    Some(Message::WindowResized(id, size))
+                }
+                _ => None,
+            }),
+        ];
         if self.store.action_busy {
             subscriptions.push(
-                cosmic::iced::time::every(std::time::Duration::from_secs(1))
-                    .map(|_| Message::StoreTick),
+                iced::time::every(std::time::Duration::from_secs(1)).map(|_| Message::StoreTick),
             );
         }
         if self.screen == Screen::Printers {
             // Live job progress: the queued/processing states change
             // without user input, so the page re-reads while visible.
             subscriptions.push(
-                cosmic::iced::time::every(std::time::Duration::from_secs(3))
-                    .map(|_| Message::PrintersTick),
+                iced::time::every(std::time::Duration::from_secs(3)).map(|_| Message::PrintersTick),
             );
         }
         if self.screen == Screen::Niri && self.niri.capture.is_some() {
-            subscriptions.push(cosmic::iced::event::listen_with(niri_key_message));
+            subscriptions.push(iced::event::listen_with(niri_key_message));
         }
-        cosmic::iced::Subscription::batch(subscriptions)
+        iced::Subscription::batch(subscriptions)
     }
 
-    /// One modal at a time, in priority order: pending confirmations
-    /// → job progress (the window the confirm just used) → the
-    /// half-page browsers (installed list, nix generations).
-    fn on_window_resize(&mut self, _id: cosmic::iced::window::Id, width: f32, _height: f32) {
-        self.window_width = width;
+    #[allow(clippy::unnecessary_wraps)] // iced daemon theme callback
+    fn theme(&self, _window: window::Id) -> Option<Theme> {
+        Some(self.resolved_theme.clone())
     }
 
-    fn dialog(&self) -> Option<Element<'_, Self::Message>> {
-        let inner = self.dialog_body()?;
-        let max = (self.window_width - 32.0).clamp(320.0, 720.0);
-        Some(cosmic::widget::container(inner).max_width(max).into())
+    fn window_title(&self, window_id: window::Id) -> String {
+        match self.windows.get(&window_id) {
+            Some(WindowKind::Main) | None => "Ursine".to_string(),
+            Some(WindowKind::Confirm) => "Confirm".to_string(),
+            Some(WindowKind::Job) => self
+                .job
+                .as_ref()
+                .map_or_else(|| "Job output".to_string(), |job| job.label.clone()),
+            Some(WindowKind::Browser(BrowserKind::PackageList | BrowserKind::StoreList)) => {
+                "Installed packages".to_string()
+            }
+            Some(WindowKind::Browser(BrowserKind::PackageSearch | BrowserKind::StoreSearch)) => {
+                "Search results".to_string()
+            }
+            Some(WindowKind::Browser(BrowserKind::Generations)) => "Generations".to_string(),
+        }
     }
 
-    fn view(&self) -> Element<'_, Self::Message> {
-        self.session.as_ref().map_or_else(
-            || self.login.view(),
-            |session| {
-                let content = match self.screen {
-                    Screen::Home => self.home.view(
-                        session.expires_in_secs,
-                        self.settings.config.as_ref().map(|config| &config.modules),
-                    ),
-                    Screen::Settings => self.settings.view(
-                        &self.home.caps,
-                        self.home.busy,
-                        self.home.error.as_deref(),
-                    ),
-                    Screen::Packages => self.package_manager_view(),
-                    Screen::Snapshots => self.snapshots.view(),
-                    Screen::Users => self.users.view(),
-                    Screen::Niri => self.niri.view(),
-                    Screen::Printers => self.printers.view(),
-                    Screen::Scanners => self.scanners.view(),
-                    Screen::Firewall => self.firewall.view(),
-                    Screen::Services => self.services.view(),
-                    Screen::Disks => self.disks.view(),
-                    Screen::Bluetooth => self.bluetooth.view(),
-                    Screen::Network => self.network.view(),
-                    Screen::Theming => self.theming.view(),
-                    Screen::Logs => self.logs.view(),
-                    Screen::Tracee => self.tracee.view(),
-                    Screen::Crontab => self.crontab.view(),
-                    Screen::Booster => self.booster.view(),
-                    Screen::Apparmor => self.apparmor.view(),
-                    Screen::Auditd => self.auditd.view(),
-                    Screen::Fail2ban => self.fail2ban.view(),
-                    Screen::Aide => self.aide.view(),
-                    Screen::Lynis => self.lynis.view(),
-                };
-                // Responsive chrome: tighter padding on small windows and a
-                // readable max width on large ones.
-                let padding = if self.is_compact() { 8 } else { 16 };
-                let body: Element<'_, Message> = if self.is_wide() {
-                    cosmic::widget::container(content)
-                        .max_width(CONTENT_MAX_WIDTH)
-                        .padding(padding)
-                        .into()
-                } else {
-                    cosmic::widget::container(content).padding(padding).into()
-                };
-                cosmic::iced::widget::row(vec![self.sidebar(), body])
-                    .width(Length::Fill)
-                    .height(Length::Fill)
+    fn view(&self, window_id: window::Id) -> Element<'_, Message> {
+        let kind = self
+            .windows
+            .get(&window_id)
+            .copied()
+            .unwrap_or(WindowKind::Main);
+        let body: Element<'_, Message> = match kind {
+            WindowKind::Main => self.view_main(),
+            WindowKind::Confirm => self.view_confirm_window(),
+            WindowKind::Job => self.view_job_window(),
+            WindowKind::Browser(browser) => self.view_browser_window(browser),
+        };
+        let maximized = self
+            .window_maximized
+            .get(&window_id)
+            .copied()
+            .unwrap_or(false);
+        let header = HeaderBar::new(
+            self.window_title(window_id),
+            window_id,
+            self.system_appearance.buttons.clone(),
+        )
+        .maximized(maximized)
+        .minimize_tooltip("Minimize")
+        .maximize_tooltip("Maximize")
+        .restore_tooltip("Restore")
+        .close_tooltip("Close")
+        .on_drag(Message::HeaderDrag(window_id))
+        .on_minimize(Message::HeaderMinimize(window_id))
+        .on_maximize(Message::HeaderMaximize(window_id))
+        .on_close(Message::HeaderClose(window_id))
+        .view();
+        let body: Element<'_, Message> = if kind == WindowKind::Main {
+            body
+        } else {
+            container(body)
+                .width(Fill)
+                .height(Fill)
+                .style(theme::content_card)
+                .into()
+        };
+        container(column![header, container(body).width(Fill).height(Fill)])
+            .width(Fill)
+            .height(Fill)
+            .style(theme::window_background_style)
+            .into()
+    }
+
+    fn view_main(&self) -> Element<'_, Message> {
+        let Some(session) = self.session.as_ref() else {
+            return container(self.login.view())
+                .width(Fill)
+                .height(Fill)
+                .padding(24)
+                .into();
+        };
+        let content = match self.screen {
+            Screen::Home => self.home.view(
+                session.expires_in_secs,
+                self.settings.config.as_ref().map(|config| &config.modules),
+            ),
+            Screen::Settings => {
+                self.settings
+                    .view(&self.home.caps, self.home.busy, self.home.error.as_deref())
+            }
+            Screen::Packages => self.package_manager_view(),
+            Screen::Snapshots => self.snapshots.view(),
+            Screen::Users => self.users.view(),
+            Screen::Niri => self.niri.view(),
+            Screen::Printers => self.printers.view(),
+            Screen::Scanners => self.scanners.view(),
+            Screen::Firewall => self.firewall.view(),
+            Screen::Services => self.services.view(),
+            Screen::Disks => self.disks.view(),
+            Screen::Bluetooth => self.bluetooth.view(),
+            Screen::Network => self.network.view(),
+            Screen::Theming => self.theming.view(),
+            Screen::Logs => self.logs.view(),
+            Screen::Tracee => self.tracee.view(),
+            Screen::Crontab => self.crontab.view(),
+            Screen::Booster => self.booster.view(),
+            Screen::Apparmor => self.apparmor.view(),
+            Screen::Auditd => self.auditd.view(),
+            Screen::Fail2ban => self.fail2ban.view(),
+            Screen::Aide => self.aide.view(),
+            Screen::Lynis => self.lynis.view(),
+        };
+        let mode = self.layout_mode();
+        let padding = ui::content_padding(mode);
+        let navigation = if mode == LayoutMode::Wide {
+            self.view_sidebar()
+        } else {
+            self.view_rail()
+        };
+        let page = container(content)
+            .width(Fill)
+            .max_width(ui::CONTENT_MAX_WIDTH)
+            .style(theme::content_card);
+        let centered = container(page).width(Fill).align_x(Alignment::Center);
+        let body = scrollable(container(centered).padding(padding).width(Fill))
+            .height(Fill)
+            .width(Fill);
+        row![navigation, body].width(Fill).height(Fill).into()
+    }
+
+    fn view_confirm_window(&self) -> Element<'_, Message> {
+        self.confirm_body().map_or_else(
+            || text("").into(),
+            |body| {
+                scrollable(container(body).width(Fill))
+                    .height(Fill)
+                    .width(Fill)
                     .into()
             },
         )
     }
-}
 
-/// Responsive width classes. The sidebar collapses at `COMPACT`, the
-/// content caps its width at `WIDE`.
-const COMPACT_WIDTH: f32 = 640.0;
-const WIDE_WIDTH: f32 = 1080.0;
-const CONTENT_MAX_WIDTH: f32 = 1200.0;
+    fn view_job_window(&self) -> Element<'_, Message> {
+        self.job.as_ref().map_or_else(
+            || text("").into(),
+            |job| {
+                scrollable(
+                    container(crate::package_ui::progress_dialog(
+                        job.label.clone(),
+                        job_panel(job),
+                    ))
+                    .width(Fill),
+                )
+                .height(Fill)
+                .width(Fill)
+                .into()
+            },
+        )
+    }
 
-/// Compact below 640 px: icon-only rail, stacked rows, tight padding.
-const fn compact_width(width: f32) -> bool {
-    width < COMPACT_WIDTH
-}
+    fn view_browser_window(&self, kind: BrowserKind) -> Element<'_, Message> {
+        self.browser_body(kind).map_or_else(
+            || text("").into(),
+            |body| container(body).padding(12).width(Fill).height(Fill).into(),
+        )
+    }
 
-/// Wide at 1080 px and up: the content caps its width for readability.
-const fn wide_width(width: f32) -> bool {
-    width >= WIDE_WIDTH
-}
+    fn layout_mode(&self) -> LayoutMode {
+        ui::layout_mode_for_width(self.main_window_width)
+    }
 
-impl App {
-    /// Dialog body before the responsive width clamp.
-    fn dialog_body(&self) -> Option<Element<'_, Message>> {
-        // Never over the login screen (stale pending state must not
-        // survive a sign-out).
+    fn is_compact(&self) -> bool {
+        self.layout_mode() == LayoutMode::Narrow
+    }
+
+    fn check_window_maximized(id: window::Id) -> Task<Message> {
+        window::is_maximized(id).map(move |maximized| Message::WindowMaximizedLoaded {
+            window: id,
+            maximized,
+        })
+    }
+
+    fn toggle_window_maximized(&mut self, id: window::Id) -> Task<Message> {
+        let maximized = !self.window_maximized.get(&id).copied().unwrap_or(false);
+        self.window_maximized.insert(id, maximized);
+        window::maximize(id, maximized)
+    }
+
+    fn request_window_close(&mut self, id: window::Id) -> Task<Message> {
+        let Some(kind) = self.windows.get(&id).copied() else {
+            return Task::none();
+        };
+        match kind {
+            WindowKind::Main => window::close(id),
+            WindowKind::Confirm => {
+                let cancel = self
+                    .active_confirm_cancel()
+                    .map_or_else(Task::none, |message| self.handle_message(message));
+                Task::batch([window::close(id), cancel])
+            }
+            WindowKind::Job => {
+                let complete = self
+                    .job
+                    .as_ref()
+                    .is_some_and(|job| job.status == JobStatus::Done || job.detached);
+                if !complete {
+                    return Task::none();
+                }
+                self.job = None;
+                window::close(id)
+            }
+            WindowKind::Browser(kind) => {
+                let close = Self::browser_close_message(kind);
+                self.handle_message(close)
+            }
+        }
+    }
+
+    fn handle_window_closed(&mut self, id: window::Id) -> Task<Message> {
+        let removed = self.windows.remove(&id);
+        self.window_maximized.remove(&id);
+        if self.main_window == Some(id) {
+            self.main_window = None;
+            return iced::exit();
+        }
+        match removed {
+            Some(WindowKind::Confirm) => self
+                .active_confirm_cancel()
+                .map_or_else(Task::none, |message| self.handle_message(message)),
+            Some(WindowKind::Job) => {
+                let complete = self
+                    .job
+                    .as_ref()
+                    .is_some_and(|job| job.status == JobStatus::Done || job.detached);
+                if complete {
+                    self.job = None;
+                }
+                Task::none()
+            }
+            Some(WindowKind::Browser(kind)) => {
+                let message = Self::browser_close_message(kind);
+                self.handle_message(message)
+            }
+            Some(WindowKind::Main) | None => Task::none(),
+        }
+    }
+
+    fn browser_close_message(kind: BrowserKind) -> Message {
+        match kind {
+            BrowserKind::PackageList => Message::PackageListBrowserClose,
+            BrowserKind::PackageSearch => Message::PackageSearchClose,
+            BrowserKind::StoreList => Message::StoreListBrowserClose,
+            BrowserKind::StoreSearch => Message::StoreSearchClose,
+            BrowserKind::Generations => Message::StoreGenerationsBrowserClose,
+        }
+    }
+
+    fn desired_browser_kind(&self) -> Option<BrowserKind> {
+        if self.screen != Screen::Packages {
+            return None;
+        }
+        match self.package_tab {
+            PackageTab::Nix => {
+                if self.store.list_browser {
+                    return Some(BrowserKind::StoreList);
+                }
+                if self.store.generations_browser && !self.store.generations.is_empty() {
+                    return Some(BrowserKind::Generations);
+                }
+                if self.store.search_open {
+                    return Some(BrowserKind::StoreSearch);
+                }
+            }
+            PackageTab::Apk => {
+                if self.packages.list_browser && self.packages.kind == Some(PackageKind::Apk) {
+                    return Some(BrowserKind::PackageList);
+                }
+                if self.packages.search_open && self.packages.kind == Some(PackageKind::Apk) {
+                    return Some(BrowserKind::PackageSearch);
+                }
+            }
+            PackageTab::Flatpak => {
+                if self.packages.list_browser && self.packages.kind == Some(PackageKind::Flatpak) {
+                    return Some(BrowserKind::PackageList);
+                }
+                if self.packages.search_open && self.packages.kind == Some(PackageKind::Flatpak) {
+                    return Some(BrowserKind::PackageSearch);
+                }
+            }
+        }
+        None
+    }
+
+    fn has_other_confirm(&self) -> bool {
+        self.apparmor.pending_confirm().is_some()
+            || self.aide.pending_confirm().is_some()
+            || self.booster.pending_confirm().is_some()
+            || self.crontab.pending_confirm().is_some()
+            || self.fail2ban.pending_confirm().is_some()
+            || self.disks.pending_confirm().is_some()
+            || self.firewall.pending_confirm().is_some()
+            || self.network.pending_confirm().is_some()
+            || self.printers.pending_confirm().is_some()
+            || self.scanners.pending_confirm().is_some()
+            || self.services.pending_confirm().is_some()
+            || self.snapshots.pending_confirm().is_some()
+            || self.theming.pending_confirm().is_some()
+            || self.theming.pending_wallpaper_confirm().is_some()
+            || self.users.pending_confirm().is_some()
+    }
+
+    fn desired_modal(&self) -> Option<WindowKind> {
+        self.session.as_ref()?;
+        let package_confirm = match self.package_tab {
+            PackageTab::Nix => self.store.has_pending_confirmation(),
+            PackageTab::Apk | PackageTab::Flatpak => self.packages.has_pending_confirmation(),
+        };
+        if package_confirm || self.has_other_confirm() {
+            return Some(WindowKind::Confirm);
+        }
+        if self.job.is_some() {
+            return Some(WindowKind::Job);
+        }
+        self.desired_browser_kind().map(WindowKind::Browser)
+    }
+
+    fn sync_windows(&mut self) -> Task<Message> {
+        let desired = self.desired_modal();
+        let mut tasks = Vec::new();
+        let existing = self
+            .windows
+            .iter()
+            .find(|(_, kind)| **kind != WindowKind::Main)
+            .map(|(id, kind)| (*id, *kind));
+        if let Some((id, kind)) = existing {
+            if Some(kind) != desired {
+                tasks.push(window::close(id));
+                self.windows.remove(&id);
+                self.window_maximized.remove(&id);
+                if self.opening_modal == Some(kind) {
+                    self.opening_modal = None;
+                }
+            }
+        }
+        if let Some(kind) = desired {
+            let already_open = self.windows.values().any(|open| *open == kind);
+            if !already_open && self.opening_modal != Some(kind) {
+                self.opening_modal = Some(kind);
+                let size = match kind {
+                    WindowKind::Confirm => (520.0, 360.0),
+                    WindowKind::Job => (700.0, 480.0),
+                    WindowKind::Browser(_) => (900.0, 620.0),
+                    WindowKind::Main => (ui::MAIN_WINDOW_WIDTH, ui::MAIN_WINDOW_HEIGHT),
+                };
+                let (_, open) = window::open(child_window_settings(&self.system_appearance, size));
+                tasks.push(open.map(move |id| Message::ChildOpened(id, kind)));
+            }
+        }
+        Task::batch(tasks)
+    }
+
+    fn refresh_appearance(&mut self) -> Task<Message> {
+        let fingerprint = appearance_fingerprint();
+        if fingerprint.is_some() && fingerprint == self.appearance_fingerprint {
+            return Task::none();
+        }
+        self.appearance_fingerprint = fingerprint;
+        self.appearance_generation = self.appearance_generation.wrapping_add(1);
+        let generation = self.appearance_generation;
+        Task::future(async move {
+            let appearance = read_system_appearance();
+            Message::SystemAppearanceLoaded {
+                generation,
+                appearance: Box::new(appearance),
+            }
+        })
+    }
+
+    fn handle_appearance_loaded(
+        &mut self,
+        generation: u64,
+        appearance: Gtk4Appearance,
+    ) -> Task<Message> {
+        if generation != self.appearance_generation {
+            return Task::none();
+        }
+        if appearance != self.system_appearance {
+            self.resolved_theme = theme::theme_for_appearance(&appearance);
+            self.system_appearance = appearance;
+        }
+        Task::none()
+    }
+
+    fn active_confirm_cancel(&self) -> Option<Message> {
         self.session.as_ref()?;
         let compact = self.is_compact();
         let updates_auto = self
@@ -2431,7 +2921,61 @@ impl App {
             .config
             .as_ref()
             .map_or_else(UpdatesAuto::default, |config| config.updates);
-        // 1) Confirmations of the active manager, stacked in one modal.
+        let package_cancel = match self.package_tab {
+            PackageTab::Nix => self
+                .store
+                .vm(updates_auto.nix, compact)
+                .confirms
+                .into_iter()
+                .next()
+                .map(|confirm| confirm.cancel),
+            PackageTab::Apk => self
+                .packages
+                .vm(PackageKind::Apk, updates_auto, compact)
+                .confirms
+                .into_iter()
+                .next()
+                .map(|confirm| confirm.cancel),
+            PackageTab::Flatpak => self
+                .packages
+                .vm(PackageKind::Flatpak, updates_auto, compact)
+                .confirms
+                .into_iter()
+                .next()
+                .map(|confirm| confirm.cancel),
+        };
+        if package_cancel.is_some() {
+            return package_cancel;
+        }
+        self.apparmor
+            .pending_confirm()
+            .or_else(|| self.aide.pending_confirm())
+            .or_else(|| self.booster.pending_confirm())
+            .or_else(|| self.crontab.pending_confirm())
+            .or_else(|| self.fail2ban.pending_confirm())
+            .or_else(|| self.disks.pending_confirm())
+            .or_else(|| self.firewall.pending_confirm())
+            .or_else(|| self.network.pending_confirm())
+            .or_else(|| self.printers.pending_confirm())
+            .or_else(|| self.scanners.pending_confirm())
+            .or_else(|| self.services.pending_confirm())
+            .or_else(|| self.snapshots.pending_confirm())
+            .or_else(|| self.theming.pending_confirm())
+            .or_else(|| self.theming.pending_wallpaper_confirm())
+            .or_else(|| self.users.pending_confirm())
+            .map(|confirm| confirm.cancel)
+    }
+}
+
+impl App {
+    fn confirm_body(&self) -> Option<Element<'_, Message>> {
+        self.session.as_ref()?;
+        let compact = self.is_compact();
+        let updates_auto = self
+            .settings
+            .config
+            .as_ref()
+            .map_or_else(UpdatesAuto::default, |config| config.updates);
         let confirms = match self.package_tab {
             PackageTab::Nix => self.store.vm(updates_auto.nix, compact).confirms,
             PackageTab::Apk => {
@@ -2448,7 +2992,6 @@ impl App {
         if !confirms.is_empty() {
             return Some(crate::package_ui::confirm_dialog(confirms));
         }
-        // 1b) Confirmations of every other module (same modal).
         let other = self
             .apparmor
             .pending_confirm()
@@ -2466,104 +3009,78 @@ impl App {
             .or_else(|| self.theming.pending_confirm())
             .or_else(|| self.theming.pending_wallpaper_confirm())
             .or_else(|| self.users.pending_confirm());
-        if let Some(confirm) = other {
-            return Some(crate::package_ui::confirm_dialog(vec![confirm]));
-        }
-        // 2) A running job: same modal slot, now showing the output
-        //    (Close appears inside once the job finishes).
-        if let Some(job) = &self.job {
-            return Some(crate::package_ui::progress_dialog(
-                job.label.clone(),
-                job_panel(job),
-            ));
-        }
-        // 3) Browsers, only on the package screen.
-        if self.screen != Screen::Packages {
-            return None;
-        }
-        match self.package_tab {
-            PackageTab::Nix => {
-                if self.store.list_browser {
-                    let vm = self.store.vm(updates_auto.nix, compact);
-                    return Some(crate::package_ui::list_dialog(
-                        vm.list,
-                        Message::StoreListBrowserClose,
-                    ));
-                }
-                if self.store.generations_browser {
-                    let vm = self.store.vm(updates_auto.nix, compact);
-                    if let Some(generations) = vm.generations {
-                        return Some(crate::package_ui::generations_dialog(
-                            generations,
-                            Message::StoreGenerationsBrowserClose,
-                        ));
-                    }
-                }
-                if self.store.search_open {
-                    let vm = self.store.vm(updates_auto.nix, compact);
-                    if let Some(list) = vm.search_list {
-                        return Some(crate::package_ui::list_dialog(
-                            list,
-                            Message::StoreSearchClose,
-                        ));
-                    }
-                }
-            }
-            PackageTab::Apk => {
-                if self.packages.list_browser && self.packages.kind == Some(PackageKind::Apk) {
-                    let vm = self.packages.vm(PackageKind::Apk, updates_auto, compact);
-                    return Some(crate::package_ui::list_dialog(
-                        vm.list,
-                        Message::PackageListBrowserClose,
-                    ));
-                }
-                if self.packages.search_open && self.packages.kind == Some(PackageKind::Apk) {
-                    let vm = self.packages.vm(PackageKind::Apk, updates_auto, compact);
-                    if let Some(list) = vm.search_list {
-                        return Some(crate::package_ui::list_dialog(
-                            list,
-                            Message::PackageSearchClose,
-                        ));
-                    }
-                }
-            }
-            PackageTab::Flatpak => {
-                if self.packages.list_browser && self.packages.kind == Some(PackageKind::Flatpak) {
-                    let vm = self
-                        .packages
-                        .vm(PackageKind::Flatpak, updates_auto, compact);
-                    return Some(crate::package_ui::list_dialog(
-                        vm.list,
-                        Message::PackageListBrowserClose,
-                    ));
-                }
-                if self.packages.search_open && self.packages.kind == Some(PackageKind::Flatpak) {
-                    let vm = self
-                        .packages
-                        .vm(PackageKind::Flatpak, updates_auto, compact);
-                    if let Some(list) = vm.search_list {
-                        return Some(crate::package_ui::list_dialog(
-                            list,
-                            Message::PackageSearchClose,
-                        ));
-                    }
-                }
-            }
-        }
-        None
+        other.map(|confirm| crate::package_ui::confirm_dialog(vec![confirm]))
     }
 
-    fn is_compact(&self) -> bool {
-        compact_width(self.window_width)
-    }
-
-    fn is_wide(&self) -> bool {
-        wide_width(self.window_width)
+    fn browser_body(&self, kind: BrowserKind) -> Option<Element<'_, Message>> {
+        let compact = self.is_compact();
+        let updates_auto = self
+            .settings
+            .config
+            .as_ref()
+            .map_or_else(UpdatesAuto::default, |config| config.updates);
+        match kind {
+            BrowserKind::StoreList => {
+                if !self.store.list_browser {
+                    return None;
+                }
+                let vm = self.store.vm(updates_auto.nix, compact);
+                Some(crate::package_ui::list_dialog(
+                    vm.list,
+                    Message::StoreListBrowserClose,
+                ))
+            }
+            BrowserKind::Generations => {
+                if !self.store.generations_browser {
+                    return None;
+                }
+                let generations = self.store.vm(updates_auto.nix, compact).generations?;
+                Some(crate::package_ui::generations_dialog(
+                    generations,
+                    Message::StoreGenerationsBrowserClose,
+                ))
+            }
+            BrowserKind::StoreSearch => {
+                if !self.store.search_open {
+                    return None;
+                }
+                let list = self.store.vm(updates_auto.nix, compact).search_list?;
+                Some(crate::package_ui::list_dialog(
+                    list,
+                    Message::StoreSearchClose,
+                ))
+            }
+            BrowserKind::PackageList => {
+                if !self.packages.list_browser {
+                    return None;
+                }
+                let package_kind = self.packages.kind?;
+                let vm = self.packages.vm(package_kind, updates_auto, compact);
+                Some(crate::package_ui::list_dialog(
+                    vm.list,
+                    Message::PackageListBrowserClose,
+                ))
+            }
+            BrowserKind::PackageSearch => {
+                if !self.packages.search_open {
+                    return None;
+                }
+                let package_kind = self.packages.kind?;
+                let list = self
+                    .packages
+                    .vm(package_kind, updates_auto, compact)
+                    .search_list?;
+                Some(crate::package_ui::list_dialog(
+                    list,
+                    Message::PackageSearchClose,
+                ))
+            }
+        }
     }
 }
 
 impl App {
-    fn load_snapshots(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_snapshots(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2577,14 +3094,13 @@ impl App {
         Task::future(async move {
             Message::SnapshotsLoaded(epoch, client::snapshot_page(token).await.map(Box::new))
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_snapshots(
         &mut self,
         epoch: u64,
         result: Result<Box<client::SnapshotPage>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -2601,7 +3117,7 @@ impl App {
         Task::none()
     }
 
-    fn create_snapshot(&mut self) -> Task<cosmic::Action<Message>> {
+    fn create_snapshot(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2618,10 +3134,9 @@ impl App {
             let result = client::create_snapshot(token, section.clone()).await;
             Message::SnapshotActionFinished(epoch, SnapAction::Create(section), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn preview_restore(&mut self) -> Task<cosmic::Action<Message>> {
+    fn preview_restore(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2643,7 +3158,6 @@ impl App {
                 client::restore_snapshot(token, snapshot.clone(), target.clone(), true).await;
             Message::SnapshotRestorePreviewed(epoch, snapshot, target, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_restore_preview(
@@ -2652,7 +3166,7 @@ impl App {
         snapshot: String,
         target: String,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -2678,7 +3192,7 @@ impl App {
         Task::none()
     }
 
-    fn confirm_restore(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_restore(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2697,10 +3211,9 @@ impl App {
             let result = client::restore_snapshot(token, snapshot, target, false).await;
             Message::SnapshotActionFinished(epoch, action, result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn init_btrbk_config(&mut self) -> Task<cosmic::Action<Message>> {
+    fn init_btrbk_config(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2716,10 +3229,9 @@ impl App {
                 .map(|config| serde_json::json!({"path": config.path, "exists": config.exists}));
             Message::SnapshotActionFinished(epoch, SnapAction::InitConfig, result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn save_btrbk_config(&mut self) -> Task<cosmic::Action<Message>> {
+    fn save_btrbk_config(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2736,7 +3248,6 @@ impl App {
                 .map(|config| serde_json::json!({"path": config.path, "exists": config.exists}));
             Message::SnapshotActionFinished(epoch, SnapAction::SetConfig, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn select_snapshot(&mut self, index: usize) {
@@ -2800,7 +3311,7 @@ impl App {
         }
     }
 
-    fn confirm_delete(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_delete(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2831,7 +3342,6 @@ impl App {
                 Ok(serde_json::json!({"deleted": deleted})),
             )
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_snapshot_action(
@@ -2839,7 +3349,7 @@ impl App {
         epoch: u64,
         action: &SnapAction,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -2866,7 +3376,7 @@ impl App {
         Task::none()
     }
 
-    fn load_users(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_users(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2878,14 +3388,13 @@ impl App {
         let token = session.token.clone();
         let epoch = self.epoch;
         Task::future(async move { Message::UsersLoaded(epoch, client::users_page(token).await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_users(
         &mut self,
         epoch: u64,
         result: Result<client::UsersPage, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -2902,7 +3411,7 @@ impl App {
         Task::none()
     }
 
-    fn create_user(&mut self) -> Task<cosmic::Action<Message>> {
+    fn create_user(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2924,10 +3433,9 @@ impl App {
             let result = client::create_user(token, name, fullname, admin).await;
             Message::UsersActionFinished(epoch, "created".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn set_user_password(&mut self, uid: u32) -> Task<cosmic::Action<Message>> {
+    fn set_user_password(&mut self, uid: u32) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2951,10 +3459,9 @@ impl App {
             let result = client::set_password(token, uid, password).await;
             Message::UsersActionFinished(epoch, "password_set".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn set_user_groups(&mut self, uid: u32) -> Task<cosmic::Action<Message>> {
+    fn set_user_groups(&mut self, uid: u32) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2976,10 +3483,9 @@ impl App {
             let result = client::set_groups(token, uid, groups).await;
             Message::UsersActionFinished(epoch, "groups_set".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn confirm_delete_user(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_delete_user(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -2995,7 +3501,6 @@ impl App {
             let result = client::delete_user(token, uid, true).await;
             Message::UsersActionFinished(epoch, "deleted".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_users_action(
@@ -3003,7 +3508,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3040,7 +3545,7 @@ impl App {
         Task::none()
     }
 
-    fn load_niri(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_niri(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3054,14 +3559,13 @@ impl App {
         Task::future(
             async move { Message::NiriLoaded(epoch, client::get_niri_config(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_niri(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::NiriConfigView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3078,7 +3582,7 @@ impl App {
         Task::none()
     }
 
-    fn save_niri(&mut self) -> Task<cosmic::Action<Message>> {
+    fn save_niri(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3107,10 +3611,9 @@ impl App {
             let result = last.ok_or_else(|| ApiError::internal("no niri sections applied"));
             Message::NiriSaveFinished(epoch, result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn validate_niri(&mut self) -> Task<cosmic::Action<Message>> {
+    fn validate_niri(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3124,14 +3627,13 @@ impl App {
         Task::future(async move {
             Message::NiriValidateFinished(epoch, client::validate_niri_config(token, None).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_niri_save(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::NiriConfigView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3155,7 +3657,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3179,7 +3681,7 @@ impl App {
         Task::none()
     }
 
-    fn open_package_tab(&mut self, tab: PackageTab) -> Task<cosmic::Action<Message>> {
+    fn open_package_tab(&mut self, tab: PackageTab) -> Task<Message> {
         self.screen = Screen::Packages;
         self.package_tab = tab;
         // Browsers never survive a tab switch (the modal normally
@@ -3203,7 +3705,7 @@ impl App {
         }
     }
 
-    fn load_package_tab(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_package_tab(&mut self) -> Task<Message> {
         match self.package_tab {
             PackageTab::Nix => self.load_store(),
             PackageTab::Apk => self.load_packages(PackageKind::Apk),
@@ -3212,7 +3714,6 @@ impl App {
     }
 
     fn package_manager_view(&self) -> Element<'_, Message> {
-        use cosmic::widget::{button, column, row};
         let updates_auto = self
             .settings
             .config
@@ -3251,7 +3752,7 @@ impl App {
         column(vec![tabs.into(), content]).spacing(12).into()
     }
 
-    fn load_packages(&mut self, kind: PackageKind) -> Task<cosmic::Action<Message>> {
+    fn load_packages(&mut self, kind: PackageKind) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3284,31 +3785,26 @@ impl App {
             let repositories_token = token;
             let list = Task::future(async move {
                 Message::PackageApkLoaded(epoch, client::apk_list(list_token).await)
-            })
-            .map(cosmic::Action::App);
+            });
             let repositories = Task::future(async move {
                 Message::PackageApkRepositoriesLoaded(
                     epoch,
                     client::apk_repositories(repositories_token).await,
                 )
-            })
-            .map(cosmic::Action::App);
+            });
             let mut tasks = vec![list, repositories];
             if auto.apk {
                 self.packages.updates_checking = true;
-                tasks.push(
-                    Task::future(async move {
-                        // The automatic check lists against the cached index:
-                        // an app start must not write the index cache (or
-                        // need the network); the button refreshes.
-                        Message::PackageApkUpdatesLoaded(
-                            epoch,
-                            seq,
-                            client::apk_updates(updates_token, false).await,
-                        )
-                    })
-                    .map(cosmic::Action::App),
-                );
+                tasks.push(Task::future(async move {
+                    // The automatic check lists against the cached index:
+                    // an app start must not write the index cache (or
+                    // need the network); the button refreshes.
+                    Message::PackageApkUpdatesLoaded(
+                        epoch,
+                        seq,
+                        client::apk_updates(updates_token, false).await,
+                    )
+                }));
             }
             Task::batch(tasks)
         } else {
@@ -3316,28 +3812,23 @@ impl App {
             let updates_token = token.clone();
             let list = Task::future(async move {
                 Message::PackageFlatpakLoaded(epoch, client::flatpak_list(token, system).await)
-            })
-            .map(cosmic::Action::App);
+            });
             let remotes = Task::future(async move {
                 Message::PackageFlatpakRemotesLoaded(
                     epoch,
                     client::flatpak_remotes(remotes_token, Some(system)).await,
                 )
-            })
-            .map(cosmic::Action::App);
+            });
             let mut tasks = vec![list, remotes];
             if auto.flatpak {
                 self.packages.updates_checking = true;
-                tasks.push(
-                    Task::future(async move {
-                        Message::PackageFlatpakUpdatesLoaded(
-                            epoch,
-                            seq,
-                            client::flatpak_updates(updates_token, system).await,
-                        )
-                    })
-                    .map(cosmic::Action::App),
-                );
+                tasks.push(Task::future(async move {
+                    Message::PackageFlatpakUpdatesLoaded(
+                        epoch,
+                        seq,
+                        client::flatpak_updates(updates_token, system).await,
+                    )
+                }));
             }
             Task::batch(tasks)
         }
@@ -3347,7 +3838,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<Vec<ApkPackage>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3374,7 +3865,7 @@ impl App {
         future: impl std::future::Future<Output = Result<Vec<ursine_api::ApkRepository>, ApiError>>
             + Send
             + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -3387,7 +3878,6 @@ impl App {
         self.packages.error = None;
         self.packages.message = None;
         Task::future(async move { Message::PackageApkRepoFinished(epoch, label, future.await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_apk_repo(
@@ -3395,7 +3885,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<Vec<ursine_api::ApkRepository>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3425,8 +3915,7 @@ impl App {
                             epoch,
                             client::apk_repositories(token).await,
                         )
-                    })
-                    .map(cosmic::Action::App);
+                    });
                 }
             }
         }
@@ -3437,7 +3926,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<Vec<ursine_api::ApkRepository>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3458,7 +3947,7 @@ impl App {
         epoch: u64,
         seq: u64,
         result: Result<client::ApkUpdateCheck, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         // Wrong generation (tab/scope switch or reload mid-flight): drop.
         if epoch != self.epoch || seq != self.packages.updates_seq {
             return Task::none();
@@ -3488,7 +3977,7 @@ impl App {
         future: impl std::future::Future<Output = Result<Vec<ursine_api::FlatpakRemote>, ApiError>>
             + Send
             + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -3501,7 +3990,6 @@ impl App {
         self.packages.error = None;
         self.packages.message = None;
         Task::future(async move { Message::FlatpakRemoteFinished(epoch, label, future.await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_flatpak_remote(
@@ -3509,7 +3997,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<Vec<ursine_api::FlatpakRemote>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3536,7 +4024,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<Vec<ursine_api::FlatpakRemote>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3556,7 +4044,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<Vec<FlatpakPackage>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3578,7 +4066,7 @@ impl App {
         epoch: u64,
         seq: u64,
         result: Result<Vec<FlatpakPackage>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         // Wrong generation (tab/scope switch or reload mid-flight): drop.
         if epoch != self.epoch || seq != self.packages.updates_seq {
             return Task::none();
@@ -3605,7 +4093,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<Vec<ApkPackage>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3632,7 +4120,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<Vec<FlatpakPackage>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3655,7 +4143,7 @@ impl App {
         Task::none()
     }
 
-    fn search_packages(&mut self) -> Task<cosmic::Action<Message>> {
+    fn search_packages(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3687,10 +4175,9 @@ impl App {
                 ),
             }
         })
-        .map(cosmic::Action::App)
     }
 
-    fn install_package_input(&mut self) -> Task<cosmic::Action<Message>> {
+    fn install_package_input(&mut self) -> Task<Message> {
         let input = self.packages.install.trim().to_string();
         if input.is_empty() {
             self.packages.error = Some("Enter a package name.".into());
@@ -3699,7 +4186,7 @@ impl App {
         self.install_package(input)
     }
 
-    fn install_package(&mut self, package: String) -> Task<cosmic::Action<Message>> {
+    fn install_package(&mut self, package: String) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3721,13 +4208,12 @@ impl App {
             let result = client::apk_install(token, package).await;
             Message::PackageActionFinished(epoch, "install".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
     /// Fetch `flatpak remote-info` for the pending install so the confirm
     /// step can show version and sizes. A failed lookup still opens the
     /// confirm (the install job reports its own errors).
-    fn start_flatpak_install_confirm(&mut self, app_id: String) -> Task<cosmic::Action<Message>> {
+    fn start_flatpak_install_confirm(&mut self, app_id: String) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3746,7 +4232,6 @@ impl App {
             let result = client::flatpak_info(token, app_id.clone(), remote, system).await;
             Message::PackageInstallInfoLoaded(epoch, app_id, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_flatpak_install_info(
@@ -3754,7 +4239,7 @@ impl App {
         epoch: u64,
         app_id: String,
         result: Result<FlatpakInfo, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -3776,7 +4261,7 @@ impl App {
         Task::none()
     }
 
-    fn confirm_flatpak_install(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_flatpak_install(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3797,10 +4282,9 @@ impl App {
             let result = client::flatpak_install(token, pending.app_id, system, remote).await;
             Message::PackageActionFinished(epoch, "install".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn preview_apk_package(&mut self) -> Task<cosmic::Action<Message>> {
+    fn preview_apk_package(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3816,12 +4300,11 @@ impl App {
         Task::future(async move {
             Message::PackagePreviewFinished(epoch, client::apk_preview(token, package).await)
         })
-        .map(cosmic::Action::App)
     }
 
     /// apk-style preview for flatpak: fetch the ref info and show it
     /// as the top message (the install confirm stays a separate step).
-    fn preview_flatpak_package(&mut self) -> Task<cosmic::Action<Message>> {
+    fn preview_flatpak_package(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3840,10 +4323,9 @@ impl App {
             let result = client::flatpak_info(token, app_id, remote, system).await;
             Message::FlatpakPreviewFinished(epoch, result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn upgrade_apk_package(&mut self, package: String) -> Task<cosmic::Action<Message>> {
+    fn upgrade_apk_package(&mut self, package: String) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3862,10 +4344,9 @@ impl App {
                 client::apk_upgrade_package(token, package).await,
             )
         })
-        .map(cosmic::Action::App)
     }
 
-    fn upgrade_flatpak_package(&mut self, app_id: String) -> Task<cosmic::Action<Message>> {
+    fn upgrade_flatpak_package(&mut self, app_id: String) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3885,10 +4366,9 @@ impl App {
                 client::flatpak_update_app(token, app_id, system).await,
             )
         })
-        .map(cosmic::Action::App)
     }
 
-    fn confirm_package_update(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_package_update(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3911,10 +4391,9 @@ impl App {
             };
             Message::PackageActionFinished(epoch, "update".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn confirm_package_remove(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_package_remove(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3937,10 +4416,9 @@ impl App {
             };
             Message::PackageActionFinished(epoch, "remove".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn confirm_flatpak_orphans(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_flatpak_orphans(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -3957,7 +4435,6 @@ impl App {
             let result = client::flatpak_remove_orphans(token, system).await;
             Message::PackageActionFinished(epoch, "orphans".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
     /// One-line completion summary shown in the panel and the box header.
@@ -3984,7 +4461,7 @@ impl App {
         job_id: String,
         label: String,
         reload: bool,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if self.job.is_some() {
             self.release_job(
                 origin,
@@ -4009,7 +4486,7 @@ impl App {
     }
 
     /// Chain one `job_output` poll; completion stops the chain by itself.
-    fn poll_job(&self) -> Task<cosmic::Action<Message>> {
+    fn poll_job(&self) -> Task<Message> {
         let Some(job) = &self.job else {
             return Task::none();
         };
@@ -4026,14 +4503,13 @@ impl App {
             let result = client::job_output(token, job_id.clone(), offset).await;
             Message::JobPolled(epoch, job_id, result)
         })
-        .map(cosmic::Action::App)
     }
 
     /// Snap the job output box to the bottom so appended lines stay visible.
-    fn snap_job_bottom() -> Task<cosmic::Action<Message>> {
-        cosmic::iced::widget::scrollable::snap_to(
-            cosmic::iced::core::widget::Id::new(JOB_SCROLL_ID),
-            cosmic::iced::widget::scrollable::RelativeOffset {
+    fn snap_job_bottom() -> Task<Message> {
+        iced::widget::operation::snap_to(
+            iced::widget::Id::new(JOB_SCROLL_ID),
+            scrollable::RelativeOffset {
                 x: None,
                 y: Some(1.0),
             },
@@ -4069,7 +4545,7 @@ impl App {
         epoch: u64,
         job_id: &str,
         result: Result<JobOutput, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             self.job = None;
             return Task::none();
@@ -4150,7 +4626,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4185,161 +4661,234 @@ impl App {
         Task::none()
     }
 
-    fn sidebar(&self) -> Element<'_, Message> {
-        use cosmic::iced::Length;
-        use cosmic::widget::{button, column, container, icon, row, scrollable, text, tooltip};
-
-        let entries: [(Screen, &str, &str); 23] = [
-            (Screen::Home, "Overview", "go-home-symbolic"),
-            (
-                Screen::Packages,
-                "Package manager",
-                "system-software-install-symbolic",
-            ),
-            (Screen::Printers, "Printers", "printer-symbolic"),
-            (Screen::Scanners, "Scanners", "scanner-symbolic"),
-            (Screen::Firewall, "Firewall", "security-high-symbolic"),
-            (Screen::Services, "Services", "preferences-system-symbolic"),
-            (Screen::Disks, "Disks", "drive-harddisk-system-symbolic"),
-            (Screen::Bluetooth, "Bluetooth", "bluetooth-symbolic"),
-            (Screen::Network, "Network", "network-wireless-symbolic"),
-            (Screen::Snapshots, "Snapshots", "document-save-symbolic"),
-            (Screen::Users, "Users", "system-users-symbolic"),
-            (Screen::Niri, "Niri desktop", "display-symbolic"),
-            (
-                Screen::Theming,
-                "Theming",
-                "preferences-appearance-symbolic",
-            ),
-            (Screen::Logs, "Logs", "text-x-generic-symbolic"),
-            (Screen::Crontab, "Crontab", "appointment-new-symbolic"),
-            (Screen::Booster, "Booster", "system-reboot-symbolic"),
-            (Screen::Apparmor, "AppArmor", "security-medium-symbolic"),
-            (
-                Screen::Tracee,
-                "Runtime detection",
-                "security-high-symbolic",
-            ),
-            (
-                Screen::Auditd,
-                "System audit",
-                "dialog-information-symbolic",
-            ),
-            (
-                Screen::Fail2ban,
-                "Login protection",
-                "security-high-symbolic",
-            ),
-            (
-                Screen::Aide,
-                "File integrity",
-                "document-properties-symbolic",
-            ),
-            (Screen::Lynis, "Security report", "security-low-symbolic"),
-            (Screen::Settings, "Settings", "emblem-system-symbolic"),
+    fn nav_entries(&self) -> Vec<NavEntry> {
+        let entries: [(Screen, &'static str, &'static [u8]); 23] = [
+            (Screen::Home, "Overview", ICON_OVERVIEW),
+            (Screen::Packages, "Package manager", ICON_PACKAGES),
+            (Screen::Printers, "Printers", ICON_PRINTERS),
+            (Screen::Scanners, "Scanners", ICON_SCANNERS),
+            (Screen::Firewall, "Firewall", ICON_FIREWALL),
+            (Screen::Services, "Services", ICON_SERVICES),
+            (Screen::Disks, "Disks", ICON_DISKS),
+            (Screen::Bluetooth, "Bluetooth", ICON_BLUETOOTH),
+            (Screen::Network, "Network", ICON_NETWORK),
+            (Screen::Snapshots, "Snapshots", ICON_SNAPSHOTS),
+            (Screen::Users, "Users", ICON_USERS),
+            (Screen::Niri, "Niri desktop", ICON_NIRI),
+            (Screen::Theming, "Theming", ICON_THEMING),
+            (Screen::Logs, "Logs", ICON_LOGS),
+            (Screen::Crontab, "Crontab", ICON_CRONTAB),
+            (Screen::Booster, "Booster", ICON_BOOSTER),
+            (Screen::Apparmor, "AppArmor", ICON_APPARMOR),
+            (Screen::Tracee, "Runtime detection", ICON_TRACEE),
+            (Screen::Auditd, "System audit", ICON_AUDITD),
+            (Screen::Fail2ban, "Login protection", ICON_FAIL2BAN),
+            (Screen::Aide, "File integrity", ICON_AIDE),
+            (Screen::Lynis, "Security report", ICON_LYNIS),
+            (Screen::Settings, "Settings", ICON_SETTINGS),
         ];
-
-        let collapsed = self.nav_collapsed || self.is_compact();
-        let mut items: Vec<Element<'_, Message>> = Vec::new();
-
-        // Header: brand + collapse toggle (the only control when collapsed).
-        let toggle_icon = if collapsed {
-            "go-next-symbolic"
-        } else {
-            "go-previous-symbolic"
-        };
-        let toggle = button::custom(icon::from_name(toggle_icon).size(16))
-            .padding(6)
-            .on_press(Message::ToggleSidebar);
-        if collapsed {
-            items.push(container(toggle).center_x(Length::Fill).into());
-        } else {
-            items.push(
-                row(vec![
-                    column(vec![
-                        text::title4("Ursine").into(),
-                        text::caption("FeralOS control center").into(),
-                    ])
-                    .spacing(2)
-                    .into(),
-                    text("").width(Length::Fill).into(),
-                    toggle.into(),
-                ])
-                .align_y(cosmic::iced::Alignment::Center)
-                .into(),
-            );
-        }
-        items.push(text("").height(Length::Fixed(8.0)).into());
-
-        for (screen, title, icon_name) in entries {
-            if self.screen_hidden(screen) {
-                continue;
-            }
-            let selected = self.screen == screen;
-            let available = self.screen_available(screen);
-            let glyph = icon::from_name(icon_name).size(if collapsed { 18 } else { 16 });
-            let content: Element<'_, Message> = if collapsed {
-                glyph.into()
-            } else {
-                row(vec![glyph.into(), text(title).into()])
-                    .spacing(10)
-                    .align_y(cosmic::iced::Alignment::Center)
-                    .into()
-            };
-            let mut entry = button::custom(content)
-                .width(Length::Fill)
-                .padding([6, 8])
-                .selected(selected);
-            if available && !selected {
-                entry = entry.on_press(Self::navigate(screen));
-            }
-            // Icon-only rows must still say what they are.
-            let entry: Element<'_, Message> = if collapsed {
-                tooltip(entry, text(title), tooltip::Position::Right).into()
-            } else {
-                entry.into()
-            };
-            items.push(entry);
-        }
-
-        items.push(text("").height(Length::Fill).into());
-        if collapsed {
-            items.push(
-                container(
-                    button::custom(icon::from_name("system-log-out-symbolic").size(18))
-                        .padding(6)
-                        .on_press(Message::SignOut),
+        entries
+            .into_iter()
+            .filter(|(screen, _, _)| !self.screen_hidden(*screen))
+            .map(|(screen, label, icon)| {
+                (
+                    label,
+                    icon,
+                    screen,
+                    self.screen == screen,
+                    self.screen_available(screen),
+                    Self::navigate(screen),
                 )
-                .center_x(Length::Fill)
-                .into(),
-            );
-        } else {
-            items.push(text::caption(format!("Signed in as {}", self.home.user)).into());
-            items.push(text::caption(format!("Ursine v{}", env!("CARGO_PKG_VERSION"))).into());
-            items.push(
-                button::custom(
-                    row(vec![
-                        icon::from_name("system-log-out-symbolic").size(16).into(),
-                        text("Sign out").into(),
-                    ])
-                    .spacing(10)
-                    .align_y(cosmic::iced::Alignment::Center),
-                )
-                .width(Length::Fill)
-                .padding([6, 8])
-                .on_press(Message::SignOut)
-                .into(),
-            );
-        }
+            })
+            .collect()
+    }
 
-        let panel = column(items)
-            .spacing(2)
-            .padding(if collapsed { 8 } else { 16 })
-            .width(Length::Fill);
-        container(scrollable(panel))
-            .class(cosmic::theme::Container::Background)
-            .width(Length::Fixed(if collapsed { 64.0 } else { 240.0 }))
-            .height(Length::Fill)
+    fn themed_icon(icon: &'static [u8], selected: bool, size: f32) -> Element<'static, Message> {
+        svg(svg::Handle::from_memory(icon))
+            .width(size)
+            .height(size)
+            .style(move |palette: &Theme, _| svg::Style {
+                color: Some(if selected {
+                    palette.palette().primary
+                } else {
+                    theme::muted_text_color(palette)
+                }),
+            })
+            .into()
+    }
+
+    fn nav_item(
+        label: &'static str,
+        icon: &'static [u8],
+        selected: bool,
+        available: bool,
+        message: Message,
+    ) -> Element<'static, Message> {
+        iced_button(
+            row![
+                Self::themed_icon(icon, selected, 16.0),
+                text(label).size(14)
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center),
+        )
+        .style(move |palette, status| theme::nav_button(palette, status, selected))
+        .width(Fill)
+        .padding([8, 12])
+        .on_press_maybe((available && !selected).then_some(message))
+        .into()
+    }
+
+    fn rail_nav_item(
+        label: &'static str,
+        icon: &'static [u8],
+        selected: bool,
+        available: bool,
+        message: Message,
+    ) -> Element<'static, Message> {
+        let button = iced_button(
+            container(Self::themed_icon(icon, selected, 18.0))
+                .width(Fill)
+                .height(Fill)
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center),
+        )
+        .style(move |palette, status| theme::nav_button(palette, status, selected))
+        .width(Length::Fixed(44.0))
+        .height(Length::Fixed(40.0))
+        .padding(0)
+        .on_press_maybe((available && !selected).then_some(message));
+        tooltip::Tooltip::new(button, text(label).size(12), tooltip::Position::Right)
+            .gap(4)
+            .padding(4)
+            .delay(std::time::Duration::from_millis(300))
+            .style(container::rounded_box)
+            .into()
+    }
+
+    fn view_sidebar(&self) -> Element<'_, Message> {
+        let header = column![
+            text("Ursine").size(20).font(theme::HEADING_FONT),
+            text("FeralOS control center")
+                .size(12)
+                .style(theme::muted_text_style),
+        ]
+        .spacing(2);
+        let mut nav: Vec<Element<'_, Message>> = Vec::new();
+        for (label, icon, _screen, selected, available, message) in self.nav_entries() {
+            nav.push(Self::nav_item(label, icon, selected, available, message));
+        }
+        let footer = column![
+            text(format!("Signed in as {}", self.home.user))
+                .size(12)
+                .style(theme::muted_text_style),
+            text(format!("Ursine v{}", env!("CARGO_PKG_VERSION")))
+                .size(12)
+                .style(theme::muted_text_style),
+            iced_button(
+                row![
+                    Self::themed_icon(ICON_SIGNOUT, false, 16.0),
+                    text("Sign out").size(14)
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .style(theme::sidebar_button)
+            .width(Fill)
+            .padding([8, 12])
+            .on_press(Message::SignOut),
+        ]
+        .spacing(6);
+        let items = column![
+            header,
+            container(iced::widget::space())
+                .height(1)
+                .width(Fill)
+                .style(theme::divider),
+            scrollable(column(nav).spacing(4).width(Fill))
+                .height(Fill)
+                .width(Fill),
+            container(iced::widget::space())
+                .height(1)
+                .width(Fill)
+                .style(theme::divider),
+            footer,
+        ]
+        .spacing(10);
+        container(items)
+            .width(Length::Fixed(ui::SIDEBAR_WIDTH))
+            .height(Fill)
+            .padding([14, 10])
+            .style(theme::sidebar_panel)
+            .into()
+    }
+
+    fn view_rail(&self) -> Element<'_, Message> {
+        let brand = tooltip::Tooltip::new(
+            container(
+                svg(svg::Handle::from_memory(ICON_BRAND))
+                    .width(22)
+                    .height(22)
+                    .style(|palette: &Theme, _| svg::Style {
+                        color: Some(palette.palette().primary),
+                    }),
+            )
+            .width(Fill)
+            .align_x(Alignment::Center),
+            text("Ursine").size(12),
+            tooltip::Position::Right,
+        )
+        .gap(4)
+        .padding(4)
+        .delay(std::time::Duration::from_millis(300))
+        .style(container::rounded_box);
+        let mut nav: Vec<Element<'_, Message>> = Vec::new();
+        for (label, icon, _screen, selected, available, message) in self.nav_entries() {
+            nav.push(Self::rail_nav_item(
+                label, icon, selected, available, message,
+            ));
+        }
+        let sign_out = tooltip::Tooltip::new(
+            iced_button(
+                container(Self::themed_icon(ICON_SIGNOUT, false, 18.0))
+                    .width(Fill)
+                    .height(Fill)
+                    .align_x(Alignment::Center)
+                    .align_y(Alignment::Center),
+            )
+            .style(theme::sidebar_button)
+            .width(Length::Fixed(44.0))
+            .height(Length::Fixed(40.0))
+            .padding(0)
+            .on_press(Message::SignOut),
+            text("Sign out").size(12),
+            tooltip::Position::Right,
+        )
+        .gap(4)
+        .padding(4)
+        .delay(std::time::Duration::from_millis(300))
+        .style(container::rounded_box);
+        let items = column![
+            brand,
+            container(iced::widget::space())
+                .height(1)
+                .width(Fill)
+                .style(theme::divider),
+            scrollable(column(nav).spacing(6).width(Fill))
+                .height(Fill)
+                .width(Fill),
+            container(iced::widget::space())
+                .height(1)
+                .width(Fill)
+                .style(theme::divider),
+            container(sign_out).width(Fill).align_x(Alignment::Center),
+        ]
+        .spacing(8);
+        container(items)
+            .width(Length::Fixed(ui::NAV_RAIL_WIDTH))
+            .height(Fill)
+            .padding([10, 8])
+            .style(theme::sidebar_panel)
             .into()
     }
 
@@ -4372,7 +4921,7 @@ impl App {
     }
 
     /// Load the Login protection view: server state and the saved settings.
-    fn load_fail2ban(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_fail2ban(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4385,14 +4934,13 @@ impl App {
         let token = session.token.clone();
         let epoch = self.epoch;
         Task::future(async move { Message::Fail2banLoaded(epoch, fail2ban_snapshot(token).await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_fail2ban_loaded(
         &mut self,
         epoch: u64,
         result: Result<(ursine_api::Fail2banStatus, ursine_api::Fail2banSettings), ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch || self.fail2ban.action_busy {
             return Task::none();
         }
@@ -4410,7 +4958,7 @@ impl App {
     }
 
     /// Run the confirmed change; the pending one is taken only when it can run.
-    fn run_fail2ban_op(&mut self) -> Task<cosmic::Action<Message>> {
+    fn run_fail2ban_op(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4448,14 +4996,13 @@ impl App {
             };
             Message::Fail2banOpDone(epoch, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_fail2ban_op(
         &mut self,
         epoch: u64,
         result: Result<String, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4572,18 +5119,18 @@ impl App {
     }
 
     /// Manual/entry load: shows the busy indicator and does not pile up.
-    fn load_printers(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_printers(&mut self) -> Task<Message> {
         self.load_printers_inner(true)
     }
 
     /// Tick/action reload: no busy indicator (avoids a 3 s flicker) and
     /// allowed to overlap an in-flight read so a finished mutation is
     /// never dropped behind a live tick (the newer reply wins).
-    fn load_printers_silent(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_printers_silent(&mut self) -> Task<Message> {
         self.load_printers_inner(false)
     }
 
-    fn load_printers_inner(&mut self, visible: bool) -> Task<cosmic::Action<Message>> {
+    fn load_printers_inner(&mut self, visible: bool) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4604,14 +5151,13 @@ impl App {
         Task::future(
             async move { Message::PrintersLoaded(epoch, client::printer_page(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_printers(
         &mut self,
         epoch: u64,
         result: Result<(Vec<ursine_api::Printer>, Vec<ursine_api::PrintJob>), ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4628,7 +5174,7 @@ impl App {
         Task::none()
     }
 
-    fn add_printer(&mut self) -> Task<cosmic::Action<Message>> {
+    fn add_printer(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4651,10 +5197,9 @@ impl App {
             let result = client::add_printer(token, name, uri, description, location).await;
             Message::PrinterActionFinished(epoch, "add".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn add_printer_manual(&mut self) -> Task<cosmic::Action<Message>> {
+    fn add_printer_manual(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4697,10 +5242,9 @@ impl App {
             .await;
             Message::PrinterActionFinished(epoch, "add_manual".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn set_printer_options(&mut self) -> Task<cosmic::Action<Message>> {
+    fn set_printer_options(&mut self) -> Task<Message> {
         let name = self.printers.options_name.trim().to_string();
         let options: Vec<String> = self
             .printers
@@ -4725,7 +5269,7 @@ impl App {
         &mut self,
         label: &str,
         future: impl std::future::Future<Output = Result<serde_json::Value, ApiError>> + Send + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -4737,7 +5281,6 @@ impl App {
         self.printers.action_busy = true;
         self.printers.error = None;
         Task::future(async move { Message::PrinterActionFinished(epoch, label, future.await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_printer_action(
@@ -4745,7 +5288,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4766,7 +5309,7 @@ impl App {
         Task::none()
     }
 
-    fn load_scanners(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_scanners(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4780,14 +5323,13 @@ impl App {
         Task::future(
             async move { Message::ScannersLoaded(epoch, client::scanner_config(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_scanners(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::ScannerConfigView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4804,7 +5346,7 @@ impl App {
         Task::none()
     }
 
-    fn save_scanner(&mut self) -> Task<cosmic::Action<Message>> {
+    fn save_scanner(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4830,10 +5372,9 @@ impl App {
             let result = client::set_scanner_device(token, name, address, protocol).await;
             Message::ScannerActionFinished(epoch, "saved".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn remove_scanner(&mut self) -> Task<cosmic::Action<Message>> {
+    fn remove_scanner(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4851,10 +5392,9 @@ impl App {
             let result = client::remove_scanner_device(token, name).await;
             Message::ScannerActionFinished(epoch, "removed".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn set_scanner_discovery(&mut self, enabled: bool) -> Task<cosmic::Action<Message>> {
+    fn set_scanner_discovery(&mut self, enabled: bool) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4869,7 +5409,6 @@ impl App {
             let result = client::set_scanner_discovery(token, enabled).await;
             Message::ScannerActionFinished(epoch, "discovery".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_scanner_action(
@@ -4877,7 +5416,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<ursine_api::ScannerConfigView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4898,7 +5437,7 @@ impl App {
         Task::none()
     }
 
-    fn load_firewall(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_firewall(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4912,14 +5451,13 @@ impl App {
         Task::future(
             async move { Message::FirewallLoaded(epoch, client::firewall_status(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_firewall(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::FirewallStatus, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4942,7 +5480,7 @@ impl App {
         future: impl std::future::Future<Output = Result<ursine_api::FirewallStatus, ApiError>>
             + Send
             + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -4954,7 +5492,6 @@ impl App {
         self.firewall.action_busy = true;
         self.firewall.error = None;
         Task::future(async move { Message::FirewallActionFinished(epoch, label, future.await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_firewall_action(
@@ -4962,7 +5499,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<ursine_api::FirewallStatus, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -4983,7 +5520,7 @@ impl App {
         Task::none()
     }
 
-    fn load_services(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_services(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -4997,14 +5534,13 @@ impl App {
         Task::future(
             async move { Message::ServicesLoaded(epoch, client::service_list(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_services(
         &mut self,
         epoch: u64,
         result: Result<Vec<ursine_api::Service>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5021,7 +5557,7 @@ impl App {
         Task::none()
     }
 
-    fn confirm_service(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_service(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5039,7 +5575,6 @@ impl App {
             let result = client::service_action(token, name, op).await;
             Message::ServiceActionFinished(epoch, "service".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_service_action(
@@ -5047,7 +5582,7 @@ impl App {
         epoch: u64,
         _name: &str,
         result: Result<Vec<ursine_api::Service>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5068,7 +5603,7 @@ impl App {
         Task::none()
     }
 
-    fn load_disks(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_disks(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5080,7 +5615,6 @@ impl App {
         let token = session.token.clone();
         let epoch = self.epoch;
         Task::future(async move { Message::DisksLoaded(epoch, client::disk_list(token).await) })
-            .map(cosmic::Action::App)
     }
 
     /// Run one destructive disk flow (format/partition) with the shared
@@ -5091,7 +5625,7 @@ impl App {
         future: impl std::future::Future<Output = Result<ursine_api::DiskView, ApiError>>
             + Send
             + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -5107,14 +5641,13 @@ impl App {
         Task::future(async move {
             Message::DiskFlowFinished(epoch, future.await.map(|view| (label, view)))
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_disk_flow(
         &mut self,
         epoch: u64,
         result: Result<(String, ursine_api::DiskView), ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5140,7 +5673,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<ursine_api::DiskView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5157,7 +5690,7 @@ impl App {
         Task::none()
     }
 
-    fn disk_action(&mut self, device: String, mount: bool) -> Task<cosmic::Action<Message>> {
+    fn disk_action(&mut self, device: String, mount: bool) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5177,7 +5710,6 @@ impl App {
             };
             Message::DiskActionFinished(epoch, label, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_disk_action(
@@ -5185,7 +5717,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<ursine_api::DiskView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5206,7 +5738,7 @@ impl App {
         Task::none()
     }
 
-    fn load_bluetooth(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_bluetooth(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5220,14 +5752,13 @@ impl App {
         Task::future(
             async move { Message::BluetoothLoaded(epoch, client::bluetooth_view(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_bluetooth(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::BluetoothView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5250,7 +5781,7 @@ impl App {
         future: impl std::future::Future<Output = Result<ursine_api::BluetoothView, ApiError>>
             + Send
             + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -5262,7 +5793,6 @@ impl App {
         self.bluetooth.action_busy = true;
         self.bluetooth.error = None;
         Task::future(async move { Message::BluetoothActionFinished(epoch, label, future.await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_bluetooth_action(
@@ -5270,7 +5800,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<ursine_api::BluetoothView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5291,7 +5821,7 @@ impl App {
         Task::none()
     }
 
-    fn load_network(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_network(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5305,14 +5835,13 @@ impl App {
         Task::future(
             async move { Message::NetworkLoaded(epoch, client::network_view(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_network(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::NetworkView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5330,7 +5859,7 @@ impl App {
     }
 
     /// Detect the shell source, then fetch the snapshot when available.
-    fn load_theming(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_theming(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5346,14 +5875,13 @@ impl App {
         Task::future(async move {
             Message::ThemingStatusLoaded(epoch, client::theming_status(token).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_theming_status(
         &mut self,
         epoch: u64,
         result: Result<ThemingStatus, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5373,8 +5901,7 @@ impl App {
                 let token = session.token.clone();
                 return Task::future(async move {
                     Message::ThemingSnapshotLoaded(epoch, client::theming_snapshot(token).await)
-                })
-                .map(cosmic::Action::App);
+                });
             }
             Err(error) => {
                 self.theming.busy = false;
@@ -5391,7 +5918,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<ThemeSnapshot, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5410,7 +5937,7 @@ impl App {
         Task::none()
     }
 
-    fn apply_theming(&mut self) -> Task<cosmic::Action<Message>> {
+    fn apply_theming(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5428,14 +5955,13 @@ impl App {
         Task::future(async move {
             Message::ThemingApplyFinished(epoch, client::theming_apply(token, show_minimize).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_theming_apply(
         &mut self,
         epoch: u64,
         result: Result<ThemeApplyReport, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5456,6 +5982,7 @@ impl App {
                     "Applied: {written} written, {failed} failed. Restart apps or the session to see every change."
                 ));
                 self.theming.report = Some(report);
+                return self.refresh_appearance();
             }
             Err(error) => {
                 if self.handle_session_error(&error) {
@@ -5468,7 +5995,7 @@ impl App {
     }
 
     /// Run `wallpaper_set` for the typed path (the daemon validates it).
-    fn set_wallpaper(&mut self) -> Task<cosmic::Action<Message>> {
+    fn set_wallpaper(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5492,14 +6019,9 @@ impl App {
                 client::theming_wallpaper_set(token, path).await,
             )
         })
-        .map(cosmic::Action::App)
     }
 
-    fn finish_wallpaper(
-        &mut self,
-        epoch: u64,
-        result: Result<bool, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    fn finish_wallpaper(&mut self, epoch: u64, result: Result<bool, ApiError>) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5524,7 +6046,7 @@ impl App {
     }
 
     /// Discover `/var/log` and tail the most recent file.
-    fn load_logs(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_logs(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5536,14 +6058,13 @@ impl App {
         let token = session.token.clone();
         let epoch = self.epoch;
         Task::future(async move { Message::LogsListLoaded(epoch, client::log_list(token).await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_logs_list(
         &mut self,
         epoch: u64,
         result: Result<Vec<LogFile>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5570,7 +6091,7 @@ impl App {
         Task::none()
     }
 
-    fn select_log_file(&mut self, index: usize) -> Task<cosmic::Action<Message>> {
+    fn select_log_file(&mut self, index: usize) -> Task<Message> {
         let Some(file) = self.logs.files.get(index).map(|f| f.path.clone()) else {
             return Task::none();
         };
@@ -5589,7 +6110,7 @@ impl App {
     }
 
     /// Read the last `count` lines of the selected file (baseline/re-tail).
-    fn tail_log(&mut self) -> Task<cosmic::Action<Message>> {
+    fn tail_log(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5606,10 +6127,9 @@ impl App {
             let result = client::log_read(token, file.clone(), lines, LogCursor::End).await;
             Message::LogsReadLoaded(epoch, file, LogPhase::Tail, result)
         })
-        .map(cosmic::Action::App)
     }
 
-    fn apply_log_lines(&mut self) -> Task<cosmic::Action<Message>> {
+    fn apply_log_lines(&mut self) -> Task<Message> {
         let parsed = self.logs.lines_input.trim().parse::<u32>().ok();
         let Some(count) = parsed else {
             self.logs.error = Some("Line count must be a number.".into());
@@ -5627,7 +6147,7 @@ impl App {
         self.tail_log()
     }
 
-    fn load_previous_log(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_previous_log(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5653,11 +6173,10 @@ impl App {
             .await;
             Message::LogsReadLoaded(epoch, file, LogPhase::Previous, result)
         })
-        .map(cosmic::Action::App)
     }
 
     /// One follow poll: forward read from the last byte we hold.
-    fn follow_log_poll(&self) -> Task<cosmic::Action<Message>> {
+    fn follow_log_poll(&self) -> Task<Message> {
         if !self.logs.follow || self.logs.busy {
             return Task::none();
         }
@@ -5679,7 +6198,6 @@ impl App {
                     .await;
             Message::LogsReadLoaded(epoch, file, LogPhase::Follow, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_log_read(
@@ -5688,7 +6206,7 @@ impl App {
         file: &str,
         phase: LogPhase,
         result: Result<LogChunk, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5754,10 +6272,10 @@ impl App {
     }
 
     /// Snap the log box to the bottom (new lines stay visible in follow).
-    fn snap_logs_bottom() -> Task<cosmic::Action<Message>> {
-        cosmic::iced::widget::scrollable::snap_to(
-            cosmic::iced::core::widget::Id::new(LOGS_SCROLL_ID),
-            cosmic::iced::widget::scrollable::RelativeOffset {
+    fn snap_logs_bottom() -> Task<Message> {
+        iced::widget::operation::snap_to(
+            iced::widget::Id::new(LOGS_SCROLL_ID),
+            scrollable::RelativeOffset {
                 x: None,
                 y: Some(1.0),
             },
@@ -5765,7 +6283,7 @@ impl App {
     }
 
     /// Substring search over the selected file (whole file, capped scan).
-    fn run_log_search(&mut self) -> Task<cosmic::Action<Message>> {
+    fn run_log_search(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5791,7 +6309,6 @@ impl App {
             .await;
             Message::LogSearchLoaded(epoch, file, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_log_search(
@@ -5799,7 +6316,7 @@ impl App {
         epoch: u64,
         file: &str,
         result: Result<LogSearchResult, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5837,7 +6354,7 @@ impl App {
     }
 
     /// Load the chunk that contains the hit (same replace path as a tail).
-    fn jump_log_hit(&mut self, index: usize) -> Task<cosmic::Action<Message>> {
+    fn jump_log_hit(&mut self, index: usize) -> Task<Message> {
         if self.logs.busy {
             return Task::none();
         }
@@ -5866,11 +6383,10 @@ impl App {
             // Tail phase replaces the body with the chunk (offset-anchored).
             Message::LogsReadLoaded(epoch, file, LogPhase::Tail, result)
         })
-        .map(cosmic::Action::App)
     }
 
     /// Load the session user's crontab into the editor.
-    fn load_crontab(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_crontab(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5883,14 +6399,13 @@ impl App {
         let token = session.token.clone();
         let epoch = self.epoch;
         Task::future(async move { Message::CrontabLoaded(epoch, client::crontab_get(token).await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_crontab_loaded(
         &mut self,
         epoch: u64,
         result: Result<CrontabView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5904,7 +6419,7 @@ impl App {
             Ok(view) => {
                 self.crontab.had_crontab = view.crontab.is_some();
                 let body = view.crontab.unwrap_or_default();
-                self.crontab.editor = cosmic::widget::text_editor::Content::with_text(&body);
+                self.crontab.editor = iced::widget::text_editor::Content::with_text(&body);
                 self.crontab.body = body;
                 self.crontab.loaded = true;
                 self.crontab.confirm = false;
@@ -5919,7 +6434,7 @@ impl App {
         Task::none()
     }
 
-    fn save_crontab(&mut self) -> Task<cosmic::Action<Message>> {
+    fn save_crontab(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5937,14 +6452,13 @@ impl App {
         Task::future(async move {
             Message::CrontabSaved(epoch, client::crontab_set(token, content).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_crontab_saved(
         &mut self,
         epoch: u64,
         result: Result<CrontabView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -5953,7 +6467,7 @@ impl App {
             Ok(view) => {
                 self.crontab.had_crontab = view.crontab.is_some();
                 let body = view.crontab.unwrap_or_default();
-                self.crontab.editor = cosmic::widget::text_editor::Content::with_text(&body);
+                self.crontab.editor = iced::widget::text_editor::Content::with_text(&body);
                 self.crontab.body = body;
                 self.crontab.loaded = true;
                 self.crontab.message = Some("Crontab saved.".into());
@@ -5969,7 +6483,7 @@ impl App {
     }
 
     /// Load `/etc/booster.yaml` (plus the chain step preview).
-    fn load_tracee(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_tracee(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5983,13 +6497,12 @@ impl App {
         let epoch = self.epoch;
         let status = Task::future(async move {
             Message::TraceeLoaded(epoch, client::tracee_status(status_token).await)
-        })
-        .map(cosmic::Action::App);
+        });
         Task::batch([status, self.tracee_events_task(token)])
     }
 
     /// Reload the event list with the current show-all and filter choices.
-    fn reload_tracee_events(&mut self) -> Task<cosmic::Action<Message>> {
+    fn reload_tracee_events(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -5998,7 +6511,7 @@ impl App {
         self.tracee_events_task(token)
     }
 
-    fn tracee_events_task(&self, token: SessionToken) -> Task<cosmic::Action<Message>> {
+    fn tracee_events_task(&self, token: SessionToken) -> Task<Message> {
         let epoch = self.epoch;
         let detections_only = !self.tracee.show_all;
         let contains = Some(self.tracee.filter.clone()).filter(|text| !text.is_empty());
@@ -6008,14 +6521,13 @@ impl App {
                 client::tracee_events(token, detections_only, contains).await,
             )
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_tracee_status(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::TraceeStatus, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6036,7 +6548,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<ursine_api::TraceeEvents, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6056,7 +6568,7 @@ impl App {
         Task::none()
     }
 
-    fn load_booster(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_booster(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6071,14 +6583,13 @@ impl App {
         Task::future(async move {
             Message::BoosterLoaded(epoch, client::booster_config_get(token).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_booster_loaded(
         &mut self,
         epoch: u64,
         result: Result<BoosterConfig, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6102,7 +6613,7 @@ impl App {
         Task::none()
     }
 
-    fn save_booster(&mut self) -> Task<cosmic::Action<Message>> {
+    fn save_booster(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6119,14 +6630,13 @@ impl App {
         Task::future(async move {
             Message::BoosterSaved(epoch, client::booster_config_set(token, patch).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_booster_saved(
         &mut self,
         epoch: u64,
         result: Result<BoosterConfig, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6146,7 +6656,7 @@ impl App {
         Task::none()
     }
 
-    fn regenerate_booster(&mut self) -> Task<cosmic::Action<Message>> {
+    fn regenerate_booster(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6162,14 +6672,13 @@ impl App {
         Task::future(async move {
             Message::BoosterRegenFinished(epoch, client::booster_regenerate(token).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_booster_regen(
         &mut self,
         epoch: u64,
         result: Result<BoosterRegenerateReport, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6190,7 +6699,7 @@ impl App {
     }
 
     /// Read the audit status and the `aureport` tables (read-only screen).
-    fn load_auditd(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_auditd(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6205,14 +6714,13 @@ impl App {
         Task::future(
             async move { Message::AuditdLoaded(epoch, client::auditd_overview(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_auditd_loaded(
         &mut self,
         epoch: u64,
         result: Result<(ursine_api::AuditdStatus, ursine_api::AuditdReport), ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6230,7 +6738,7 @@ impl App {
     }
 
     /// Search the audit logs with the form values (blank fields are skipped).
-    fn run_auditd_search(&mut self) -> Task<cosmic::Action<Message>> {
+    fn run_auditd_search(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6253,14 +6761,13 @@ impl App {
                 client::auditd_search(token, key, message_type, since, failed_only).await,
             )
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_auditd_search(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::AuditdSearch, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6278,7 +6785,7 @@ impl App {
     }
 
     /// Read the lynis report (no job: a plain read of the report file).
-    fn load_lynis(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_lynis(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6290,14 +6797,13 @@ impl App {
         let token = session.token.clone();
         let epoch = self.epoch;
         Task::future(async move { Message::LynisLoaded(epoch, client::lynis_report(token).await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_lynis_loaded(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::LynisReport, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6316,7 +6822,7 @@ impl App {
 
     /// "Run audit now": asks the daemon for the audit job; its output then
     /// shows in the shared job dialog, and the report reloads at the end.
-    fn start_lynis_audit(&mut self) -> Task<cosmic::Action<Message>> {
+    fn start_lynis_audit(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6330,14 +6836,13 @@ impl App {
         Task::future(
             async move { Message::LynisAuditStarted(epoch, client::lynis_audit(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_lynis_audit_started(
         &mut self,
         epoch: u64,
         result: Result<String, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6355,7 +6860,7 @@ impl App {
     }
 
     /// Load the `AppArmor` view (status + files + notifications state).
-    fn load_aide(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_aide(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6368,14 +6873,13 @@ impl App {
         let token = session.token.clone();
         let epoch = self.epoch;
         Task::future(async move { Message::AideLoaded(epoch, client::aide_status(token).await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_aide_loaded(
         &mut self,
         epoch: u64,
         result: Result<ursine_api::AideStatus, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch || self.aide.action_busy {
             return Task::none();
         }
@@ -6393,7 +6897,7 @@ impl App {
     }
 
     /// Start a check, create or update job; the job id is tracked on success.
-    fn run_aide_op(&mut self, op: AideOp) -> Task<cosmic::Action<Message>> {
+    fn run_aide_op(&mut self, op: AideOp) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6415,7 +6919,6 @@ impl App {
             let result = client::call(token, ModuleId::Aide, action, None).await;
             Message::AideOpStarted(epoch, op, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_aide_started(
@@ -6423,7 +6926,7 @@ impl App {
         epoch: u64,
         op: AideOp,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6451,7 +6954,7 @@ impl App {
         Task::none()
     }
 
-    fn load_apparmor(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_apparmor(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6466,14 +6969,13 @@ impl App {
         Task::future(
             async move { Message::ApparmorLoaded(epoch, client::apparmor_status(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_apparmor_loaded(
         &mut self,
         epoch: u64,
         result: Result<ApparmorView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6493,7 +6995,7 @@ impl App {
         Task::none()
     }
 
-    fn select_apparmor_file(&mut self, path: String) -> Task<cosmic::Action<Message>> {
+    fn select_apparmor_file(&mut self, path: String) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6508,14 +7010,13 @@ impl App {
         Task::future(async move {
             Message::ApparmorProfileLoaded(epoch, client::apparmor_profile_get(token, path).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_apparmor_profile(
         &mut self,
         epoch: u64,
         result: Result<ApparmorProfileFile, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6532,7 +7033,7 @@ impl App {
         Task::none()
     }
 
-    fn run_apparmor_op(&mut self) -> Task<cosmic::Action<Message>> {
+    fn run_apparmor_op(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6571,14 +7072,13 @@ impl App {
             };
             Message::ApparmorOpFinished(epoch, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_apparmor_op(
         &mut self,
         epoch: u64,
         result: Result<ApparmorView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6598,7 +7098,7 @@ impl App {
         Task::none()
     }
 
-    fn run_apparmor_check(&mut self, path: String) -> Task<cosmic::Action<Message>> {
+    fn run_apparmor_check(&mut self, path: String) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6613,14 +7113,13 @@ impl App {
         Task::future(async move {
             Message::ApparmorCheckFinished(epoch, client::apparmor_check(token, path).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_apparmor_check(
         &mut self,
         epoch: u64,
         result: Result<ApparmorCheck, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6637,7 +7136,7 @@ impl App {
         Task::none()
     }
 
-    fn run_apparmor_query(&mut self, query: ApparmorQuery) -> Task<cosmic::Action<Message>> {
+    fn run_apparmor_query(&mut self, query: ApparmorQuery) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6669,14 +7168,13 @@ impl App {
             };
             Message::ApparmorQueryFinished(epoch, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_apparmor_query(
         &mut self,
         epoch: u64,
         result: Result<ApparmorOutput, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6701,7 +7199,7 @@ impl App {
         future: impl std::future::Future<Output = Result<ursine_api::NetworkView, ApiError>>
             + Send
             + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -6713,7 +7211,6 @@ impl App {
         self.network.action_busy = true;
         self.network.error = None;
         Task::future(async move { Message::NetworkActionFinished(epoch, label, future.await) })
-            .map(cosmic::Action::App)
     }
 
     /// IPv4 apply reply: success closes the editor, an error keeps it
@@ -6722,7 +7219,7 @@ impl App {
         &mut self,
         epoch: u64,
         result: Result<ursine_api::NetworkView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6751,7 +7248,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<ursine_api::NetworkView, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -6772,7 +7269,7 @@ impl App {
         Task::none()
     }
 
-    fn sign_in(&mut self) -> Task<cosmic::Action<Message>> {
+    fn sign_in(&mut self) -> Task<Message> {
         if self.login.busy {
             return Task::none();
         }
@@ -6787,13 +7284,9 @@ impl App {
         let password = self.login.password.clone();
 
         Task::future(async move { Message::SignInResult(client::auth(user, password).await) })
-            .map(cosmic::Action::App)
     }
 
-    fn finish_sign_in(
-        &mut self,
-        result: Result<AuthSession, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    fn finish_sign_in(&mut self, result: Result<AuthSession, ApiError>) -> Task<Message> {
         self.login.busy = false;
 
         match result {
@@ -6837,17 +7330,12 @@ impl App {
                 self.login.password.clear();
                 self.login.error = Some(friendly(&error));
                 // Ready for the retry without a click.
-                cosmic::widget::text_input::focus::<Message>(self.login.password_id.clone())
-                    .map(cosmic::Action::App)
+                iced::widget::operation::focus::<Message>(self.login.password_id.clone())
             }
         }
     }
 
-    fn load_capabilities(
-        &self,
-        token: SessionToken,
-        action: Action,
-    ) -> Task<cosmic::Action<Message>> {
+    fn load_capabilities(&self, token: SessionToken, action: Action) -> Task<Message> {
         let epoch = self.epoch;
         Task::future(async move {
             match client::call(token, ModuleId::Capabilities, action, None).await {
@@ -6863,15 +7351,13 @@ impl App {
                 Err(error) => Message::CapabilitiesLoaded(epoch, Err(error)),
             }
         })
-        .map(cosmic::Action::App)
     }
 
-    fn load_status(&self, token: SessionToken) -> Task<cosmic::Action<Message>> {
+    fn load_status(&self, token: SessionToken) -> Task<Message> {
         let epoch = self.epoch;
         Task::future(
             async move { Message::StatusLoaded(epoch, client::system_status(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
     fn finish_status(&mut self, epoch: u64, result: Result<client::SystemStatus, ApiError>) {
@@ -6888,7 +7374,7 @@ impl App {
         }
     }
 
-    fn init_config(&mut self) -> Task<cosmic::Action<Message>> {
+    fn init_config(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6902,10 +7388,9 @@ impl App {
         Task::future(
             async move { Message::ConfigInitialized(epoch, client::init_config(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
-    fn refresh_capabilities(&mut self) -> Task<cosmic::Action<Message>> {
+    fn refresh_capabilities(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6936,7 +7421,7 @@ impl App {
         }
     }
 
-    fn open_settings(&mut self) -> Task<cosmic::Action<Message>> {
+    fn open_settings(&mut self) -> Task<Message> {
         self.screen = Screen::Settings;
         let mut tasks = vec![self.load_modules_config()];
         if self.home.caps.is_empty() && !self.home.busy {
@@ -6948,7 +7433,7 @@ impl App {
         Task::batch(tasks)
     }
 
-    fn load_modules_config(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_modules_config(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6962,14 +7447,9 @@ impl App {
         Task::future(
             async move { Message::ConfigLoaded(epoch, client::modules_config(token).await) },
         )
-        .map(cosmic::Action::App)
     }
 
-    fn set_module_switch(
-        &mut self,
-        module: ModuleId,
-        value: TriState,
-    ) -> Task<cosmic::Action<Message>> {
+    fn set_module_switch(&mut self, module: ModuleId, value: TriState) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -6983,7 +7463,6 @@ impl App {
         Task::future(async move {
             Message::ModuleSwitchSaved(epoch, client::set_module_switch(token, module, value).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_config(&mut self, epoch: u64, result: Result<ConfigSnapshot, ApiError>) {
@@ -7006,7 +7485,7 @@ impl App {
     }
 
     /// Persist the auto-update preference for one package manager.
-    fn set_update_auto(&mut self, manager: String, enabled: bool) -> Task<cosmic::Action<Message>> {
+    fn set_update_auto(&mut self, manager: String, enabled: bool) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7023,12 +7502,11 @@ impl App {
                 client::set_update_auto(token, manager, enabled).await,
             )
         })
-        .map(cosmic::Action::App)
     }
 
     /// On-demand update check for the current apk/flatpak kind (the
     /// manual path when "check automatically" is off).
-    fn refresh_package_updates(&mut self) -> Task<cosmic::Action<Message>> {
+    fn refresh_package_updates(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7049,21 +7527,19 @@ impl App {
                 // The explicit control refreshes the index: a stale cache is
                 // exactly what this button exists to fix.
                 Message::PackageApkUpdatesLoaded(epoch, seq, client::apk_updates(token, true).await)
-            })
-            .map(cosmic::Action::App),
+            }),
             PackageKind::Flatpak => Task::future(async move {
                 Message::PackageFlatpakUpdatesLoaded(
                     epoch,
                     seq,
                     client::flatpak_updates(token, system).await,
                 )
-            })
-            .map(cosmic::Action::App),
+            }),
         }
     }
 
     /// Dry-run the current pattern against the installed list.
-    fn request_pattern_preview(&mut self) -> Task<cosmic::Action<Message>> {
+    fn request_pattern_preview(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7099,14 +7575,13 @@ impl App {
             };
             Message::PackagePatternPreviewFinished(epoch, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_pattern_preview(
         &mut self,
         epoch: u64,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         // Clear the busy flag even for a superseded reply: otherwise
         // the pattern flow stays locked on "Wait for the current
         // operation to finish." forever.
@@ -7134,7 +7609,7 @@ impl App {
 
     /// Apply the confirmed pattern (fresh dry-run is not needed: the
     /// daemon recomputes the match server-side).
-    fn confirm_pattern(&mut self) -> Task<cosmic::Action<Message>> {
+    fn confirm_pattern(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7174,11 +7649,10 @@ impl App {
             };
             Message::PackageActionFinished(epoch, "pattern".into(), result)
         })
-        .map(cosmic::Action::App)
     }
 
     /// On-demand nix upgrade check (metadata compare; network-bound).
-    fn request_nix_updates(&mut self) -> Task<cosmic::Action<Message>> {
+    fn request_nix_updates(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7197,7 +7671,6 @@ impl App {
         Task::future(async move {
             Message::NixUpdatesLoaded(epoch, scope, client::nix_list_updates(token).await)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_nix_updates(
@@ -7205,7 +7678,7 @@ impl App {
         epoch: u64,
         scope: StoreScope,
         result: Result<ursine_api::NixUpdates, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         // A reply from another scope must never repopulate the count
         // (tuple binding consumes the owned message payload).
         let (reply_scope, current) = (scope, self.store.current_scope());
@@ -7228,7 +7701,7 @@ impl App {
         Task::none()
     }
 
-    fn load_store(&mut self) -> Task<cosmic::Action<Message>> {
+    fn load_store(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7257,25 +7730,20 @@ impl App {
         let repos_system = self.store.system;
         let snapshot = Task::future(async move {
             Message::StoreLoaded(epoch, scope, client::store_snapshot(token, as_user).await)
-        })
-        .map(cosmic::Action::App);
+        });
         let repos = Task::future(async move {
             Message::StoreReposLoaded(
                 epoch,
                 repos_seq,
                 client::nix_repositories(repos_token, repos_system, repos_as_user).await,
             )
-        })
-        .map(cosmic::Action::App);
+        });
         let mut tasks = vec![snapshot, repos];
         if self.store.users.is_empty() {
             let users_token = session.token.clone();
-            tasks.push(
-                Task::future(async move {
-                    Message::StoreUsersLoaded(epoch, client::login_users(users_token).await)
-                })
-                .map(cosmic::Action::App),
-            );
+            tasks.push(Task::future(async move {
+                Message::StoreUsersLoaded(epoch, client::login_users(users_token).await)
+            }));
         }
         let auto_nix = self
             .settings
@@ -7288,16 +7756,13 @@ impl App {
             let updates_token = session.token.clone();
             // Fresh capture: `scope` itself was moved into the snapshot task.
             let nix_scope = self.store.current_scope();
-            tasks.push(
-                Task::future(async move {
-                    Message::NixUpdatesLoaded(
-                        epoch,
-                        nix_scope,
-                        client::nix_list_updates(updates_token).await,
-                    )
-                })
-                .map(cosmic::Action::App),
-            );
+            tasks.push(Task::future(async move {
+                Message::NixUpdatesLoaded(
+                    epoch,
+                    nix_scope,
+                    client::nix_list_updates(updates_token).await,
+                )
+            }));
         }
         Task::batch(tasks)
     }
@@ -7309,7 +7774,7 @@ impl App {
         future: impl std::future::Future<Output = Result<Vec<ursine_api::NixRepository>, ApiError>>
             + Send
             + 'static,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         let Some(_session) = &self.session else {
             return Task::none();
         };
@@ -7323,7 +7788,6 @@ impl App {
         self.store.action_started = Some(std::time::Instant::now());
         self.store.error = None;
         Task::future(async move { Message::StoreRepoFinished(epoch, label, future.await) })
-            .map(cosmic::Action::App)
     }
 
     fn finish_store_repo(
@@ -7331,7 +7795,7 @@ impl App {
         epoch: u64,
         label: &str,
         result: Result<Vec<ursine_api::NixRepository>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -7362,7 +7826,7 @@ impl App {
         epoch: u64,
         seq: u64,
         result: Result<Vec<ursine_api::NixRepository>, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -7390,7 +7854,7 @@ impl App {
         epoch: u64,
         scope: StoreScope,
         result: Result<client::StoreSnapshot, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -7423,7 +7887,7 @@ impl App {
         Task::none()
     }
 
-    fn search_store(&mut self) -> Task<cosmic::Action<Message>> {
+    fn search_store(&mut self) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7453,7 +7917,6 @@ impl App {
                 client::search(token, query, Some(repo), as_user).await,
             )
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_store_search(
@@ -7488,7 +7951,7 @@ impl App {
         }
     }
 
-    fn request_store_action(&mut self, action: StoreAction) -> Task<cosmic::Action<Message>> {
+    fn request_store_action(&mut self, action: StoreAction) -> Task<Message> {
         // Acting from the browser closes it: the confirmation (or the
         // job panel) lives on the page underneath.
         self.store.list_browser = false;
@@ -7537,11 +8000,7 @@ impl App {
         self.run_store_action(action, scope)
     }
 
-    fn run_store_action(
-        &mut self,
-        action: StoreAction,
-        scope: StoreScope,
-    ) -> Task<cosmic::Action<Message>> {
+    fn run_store_action(&mut self, action: StoreAction, scope: StoreScope) -> Task<Message> {
         let Some(session) = &self.session else {
             return Task::none();
         };
@@ -7580,7 +8039,6 @@ impl App {
             let result = client::package_call(token, api, as_user, timeout).await;
             Message::StoreActionFinished(epoch, action, scope, result)
         })
-        .map(cosmic::Action::App)
     }
 
     fn finish_store_action(
@@ -7589,7 +8047,7 @@ impl App {
         action: &StoreAction,
         scope: &StoreScope,
         result: Result<serde_json::Value, ApiError>,
-    ) -> Task<cosmic::Action<Message>> {
+    ) -> Task<Message> {
         if epoch != self.epoch {
             return Task::none();
         }
@@ -7703,7 +8161,7 @@ impl App {
             .map_err(|_| "Generation must be a whole number.".to_string())
     }
 
-    fn request_rollback(&mut self) -> Task<cosmic::Action<Message>> {
+    fn request_rollback(&mut self) -> Task<Message> {
         // Rollback/Diff live inside the generations browser: close it
         // so the confirmation underneath stays visible.
         self.store.generations_browser = false;
@@ -7716,7 +8174,7 @@ impl App {
         }
     }
 
-    fn request_diff(&mut self) -> Task<cosmic::Action<Message>> {
+    fn request_diff(&mut self) -> Task<Message> {
         self.store.generations_browser = false;
         match self.parsed_generation() {
             Ok(generation) => self.request_store_action(StoreAction::DiffClosures(generation)),
@@ -7727,7 +8185,7 @@ impl App {
         }
     }
 
-    fn request_prune(&mut self, dry_run: bool) -> Task<cosmic::Action<Message>> {
+    fn request_prune(&mut self, dry_run: bool) -> Task<Message> {
         let keep = match self.store.keep_input.trim().parse::<u32>() {
             Ok(keep) if (1..=1000).contains(&keep) => keep,
             _ => {
@@ -7763,7 +8221,7 @@ impl App {
         })
     }
 
-    fn request_wipe(&mut self, dry_run: bool) -> Task<cosmic::Action<Message>> {
+    fn request_wipe(&mut self, dry_run: bool) -> Task<Message> {
         let age = self.store.history_age.trim().to_string();
         if age.is_empty() {
             self.store.error = Some("Enter an age like 30d.".to_string());
@@ -7817,15 +8275,11 @@ impl App {
 }
 
 fn niri_key_message(
-    event: cosmic::iced::Event,
-    _status: cosmic::iced::event::Status,
-    _window: cosmic::iced::window::Id,
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: window::Id,
 ) -> Option<Message> {
-    let cosmic::iced::Event::Keyboard(cosmic::iced::keyboard::Event::KeyPressed {
-        key,
-        modifiers,
-        ..
-    }) = event
+    let iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) = event
     else {
         return None;
     };
@@ -7834,17 +8288,17 @@ fn niri_key_message(
 }
 
 fn niri_combo(
-    modifiers: cosmic::iced::keyboard::Modifiers,
-    key: &cosmic::iced::keyboard::Key<&str>,
+    modifiers: iced::keyboard::Modifiers,
+    key: &iced::keyboard::Key<&str>,
 ) -> Option<String> {
-    use cosmic::iced::keyboard::key::Named;
+    use iced::keyboard::key::Named;
     let key = match key {
-        cosmic::iced::keyboard::Key::Character(character) => character.to_uppercase(),
-        cosmic::iced::keyboard::Key::Named(named) => match named {
+        iced::keyboard::Key::Character(character) => character.to_uppercase(),
+        iced::keyboard::Key::Named(named) => match named {
             Named::Control | Named::Shift | Named::Alt | Named::Super | Named::Meta => return None,
             other => format!("{other:?}"),
         },
-        cosmic::iced::keyboard::Key::Unidentified => return None,
+        iced::keyboard::Key::Unidentified => return None,
     };
     let mut combo = Vec::new();
     if modifiers.logo() {
@@ -7882,8 +8336,6 @@ fn update_output_position(niri: &mut NiriState, index: usize) {
 /// job completes (or the poll chain was lost): progress is exact terminal
 /// text, never a percentage.
 fn job_panel(job: &JobView) -> Element<'_, Message> {
-    use cosmic::widget::text::monotext;
-    use cosmic::widget::{button, column, container, row, scrollable, text};
     let title = if job.detached {
         format!("{} — connection lost", job.label)
     } else {
@@ -7905,22 +8357,31 @@ fn job_panel(job: &JobView) -> Element<'_, Message> {
     }
     let shown = job.buffer.get(start..).unwrap_or_default();
     let body = if job.buffer.is_empty() {
-        monotext("waiting for output…")
+        crate::widgets::text::monotext("waiting for output…")
     } else if start > 0 {
-        monotext(format!("… (earlier output not shown)\n{shown}"))
+        crate::widgets::text::monotext(format!("… (earlier output not shown)\n{shown}"))
     } else {
-        monotext(shown)
+        crate::widgets::text::monotext(shown)
     };
     items.push(
         container(
             scrollable(container(body).padding(8))
                 .height(Length::Fixed(220.0))
-                .id(cosmic::iced::core::widget::Id::new(JOB_SCROLL_ID)),
+                .id(iced::widget::Id::new(JOB_SCROLL_ID)),
         )
-        .class(cosmic::theme::Container::Background)
+        .style(theme::content_card)
         .padding(4)
         .into(),
     );
+    if !job.buffer.is_empty() {
+        items.push(
+            row(vec![button::text("Copy output")
+                .on_press(Message::CopyJobOutput)
+                .into()])
+            .spacing(8)
+            .into(),
+        );
+    }
     if job.truncated {
         items.push(text("Output truncated at the 1 MiB job log limit.").into());
     }
@@ -8045,12 +8506,72 @@ mod tests {
 
     #[test]
     fn width_classes_cover_the_breakpoints() {
-        assert!(compact_width(320.0));
-        assert!(compact_width(639.9));
-        assert!(!compact_width(COMPACT_WIDTH));
-        assert!(!compact_width(900.0));
-        assert!(!wide_width(WIDE_WIDTH - 0.1));
-        assert!(wide_width(WIDE_WIDTH));
-        assert!(wide_width(1600.0));
+        assert_eq!(ui::layout_mode_for_width(1080.0), LayoutMode::Wide);
+        assert_eq!(ui::layout_mode_for_width(900.0), LayoutMode::Wide);
+        assert_eq!(ui::layout_mode_for_width(899.0), LayoutMode::Compact);
+        assert_eq!(ui::layout_mode_for_width(760.0), LayoutMode::Compact);
+        assert_eq!(ui::layout_mode_for_width(759.0), LayoutMode::Narrow);
+        assert_eq!(ui::layout_mode_for_width(640.0), LayoutMode::Narrow);
+    }
+
+    #[test]
+    fn window_settings_follow_appearance_and_minimums() {
+        let appearance = Gtk4Appearance {
+            present: true,
+            dark: true,
+            colors: None,
+            buttons: iced_headerbar::WindowButtonLayout::default(),
+            theme_name: None,
+            font_name: None,
+        };
+        let main = main_window_settings(&appearance);
+        assert_eq!(main.size, Size::new(1080.0, 720.0));
+        assert_eq!(main.min_size, Some(Size::new(640.0, 480.0)));
+        assert!(!main.decorations);
+        assert!(main.transparent);
+        assert!(!main.exit_on_close_request);
+        assert!(main.closeable);
+        assert!(main.minimizable);
+
+        let minimal = Gtk4Appearance {
+            buttons: iced_headerbar::WindowButtonLayout {
+                left: Vec::new(),
+                right: vec![WindowButton::Close],
+            },
+            ..appearance.clone()
+        };
+        let main = main_window_settings(&minimal);
+        assert!(main.closeable);
+        assert!(!main.minimizable);
+
+        let child = child_window_settings(&appearance, (520.0, 360.0));
+        assert_eq!(child.size, Size::new(520.0, 360.0));
+        assert_eq!(child.min_size, Some(Size::new(260.0, 160.0)));
+        assert!(!child.decorations);
+        assert!(child.transparent);
+    }
+
+    #[test]
+    fn views_build_in_every_layout_mode_and_child_resize_is_isolated() {
+        let (mut app, _task) = App::new();
+        let main = app.main_window.expect("main window");
+        for (width, mode) in [
+            (1080.0, LayoutMode::Wide),
+            (840.0, LayoutMode::Compact),
+            (700.0, LayoutMode::Narrow),
+        ] {
+            app.main_window_width = width;
+            ui::set_window_width(width);
+            assert_eq!(app.layout_mode(), mode);
+            let _ = app.view(main);
+        }
+        let child = window::Id::unique();
+        app.windows.insert(child, WindowKind::Confirm);
+        app.window_maximized.insert(child, false);
+        let _ = app.handle_message(Message::WindowResized(child, Size::new(300.0, 240.0)));
+        assert_eq!(app.layout_mode(), LayoutMode::Narrow);
+        assert_eq!(app.main_window_width, 700.0);
+        assert_eq!(app.window_title(child), "Confirm");
+        ui::set_window_width(ui::MAIN_WINDOW_WIDTH);
     }
 }

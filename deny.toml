@@ -7,21 +7,16 @@ feature-depth = 1
 [advisories]
 version = 2
 yanked = "deny"
-# Unmaintained advisories in the pinned COSMIC/iced dependency graph. Each is
+# Unmaintained advisories in the pinned iced/GTK-theme dependency graph. Each is
 # waived explicitly with an owner and expiry in docs/static-analysis-exceptions.md.
 unmaintained = "all"
 ignore = [
-  { id = "RUSTSEC-2026-0192", reason = "ttf-parser via rustybuzz/libcosmic; no maintained replacement at the pin" },
-  { id = "RUSTSEC-2026-0206", reason = "rustybuzz via libcosmic; upstream unmaintained, pin reviewed monthly" },
-  { id = "RUSTSEC-2026-0370", reason = "zvariant via zbus/libcosmic; unmaintained upstream" },
-  { id = "RUSTSEC-2026-0371", reason = "zbus_names via zbus/libcosmic; unmaintained upstream" },
-  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive via zbus/libcosmic; unmaintained upstream" },
-  { id = "RUSTSEC-2026-0374", reason = "basic-toml via i18n-config/libcosmic; archived upstream" },
-  { id = "RUSTSEC-2026-0186", reason = "memmap2 0.8.0 via xkbcommon 0.7/iced; no fixed 0.8 release" },
+  { id = "RUSTSEC-2026-0192", reason = "ttf-parser via cosmic-text/fontdb/iced; no maintained replacement at the pin" },
+  { id = "RUSTSEC-2026-0206", reason = "rustybuzz via resvg/usvg (iced svg feature); upstream unmaintained, pin reviewed monthly" },
   { id = "RUSTSEC-2026-0253", reason = "lru 0.16.4 via cryoglyph/iced; fixed only in 0.18.2, incompatible pin" },
 ]
 
-# `apply` (via libcosmic) has no license field upstream. Known item, tracked in
+# Git crates without a license field upstream are clarified as MIT; tracked in
 # docs/static-analysis-exceptions.md with owner and expiry.
 [licenses]
 version = 2
@@ -32,6 +27,7 @@ allow = [
   "BSD-2-Clause",
   "BSD-3-Clause",
   "CC0-1.0",
+  "GPL-3.0-or-later",
   "ISC",
   "MIT",
   "MPL-2.0",
@@ -95,15 +91,9 @@ wildcards = "deny"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
-  "https://github.com/iced-rs/cryoglyph",
+  "https://github.com/skea999/iced-headerbar",
   "https://github.com/jackpot51/rust-atomicwrites",
-  "https://github.com/pop-os/cosmic-protocols",
-  "https://github.com/pop-os/dbus-settings-bindings",
-  "https://github.com/pop-os/freedesktop-icons",
   "https://github.com/pop-os/libcosmic",
   "https://github.com/pop-os/smithay-clipboard",
-  "https://github.com/pop-os/softbuffer",
   "https://github.com/pop-os/window_clipboard",
-  "https://github.com/pop-os/winit",
-  "https://github.com/wash2/accesskit",
 ]

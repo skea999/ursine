@@ -55,6 +55,11 @@
         $out/share/applications/org.feralos.Ursine.desktop
       install -Dm0644 ${release}/packaging/icons/org.feralos.Ursine.svg \
         $out/share/icons/hicolor/scalable/apps/org.feralos.Ursine.svg
+      install -Dm0644 ${./LICENSE} $out/share/licenses/ursine/LICENSE
+      install -Dm0644 ${./THIRD-PARTY-NOTICES.md} \
+        $out/share/licenses/ursine/THIRD-PARTY-NOTICES.md
+      install -Dm0644 ${./LICENSES/GPL-3.0-or-later.txt} \
+        $out/share/licenses/ursine/LICENSES/GPL-3.0-or-later.txt
     '';
 
     # The daemon owns system activation; therefore its package carries the
@@ -81,7 +86,12 @@
 
       meta = {
         description = "Ursine control center: ursined daemon + ursine GUI (musl)";
-        license = pkgs.lib.licenses.isc;
+        # GUI binary links GPL-3.0-or-later iced-headerbar/iced-gtk-theme;
+        # daemon and CLI source remain ISC.
+        license = [
+          pkgs.lib.licenses.isc
+          pkgs.lib.licenses.gpl3Plus
+        ];
         mainProgram = "ursined";
         platforms = ["x86_64-linux"];
       };

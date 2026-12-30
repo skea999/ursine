@@ -251,8 +251,7 @@ impl SnapshotsState {
                     let selected = setting.selected(&self.settings);
                     let mut row = row(vec![dropdown(setting.options(), selected, move |index| {
                         Message::SnapshotSettingChanged(setting, index)
-                    })
-                    .into()])
+                    })])
                     .spacing(8);
                     if setting.supports_custom() {
                         row = row.push(
@@ -263,17 +262,13 @@ impl SnapshotsState {
                             .on_input(move |value| Message::SnapshotSettingCustom(setting, value)),
                         );
                     }
-                    rows.push(settings::item(setting.label(), row).into());
+                    rows.push(settings::item(setting.label(), row));
                 }
-                rows.push(
-                    settings::item(
-                        "Save managed options",
-                        button::text("Save").on_press_maybe(
-                            (!self.action_busy).then_some(Message::SaveBtrbkConfig),
-                        ),
-                    )
-                    .into(),
-                );
+                rows.push(settings::item(
+                    "Save managed options",
+                    button::text("Save")
+                        .on_press_maybe((!self.action_busy).then_some(Message::SaveBtrbkConfig)),
+                ));
                 content = content.add(column(rows).spacing(4));
             } else {
                 content = content.add(settings::item(
@@ -309,25 +304,18 @@ impl SnapshotsState {
             let mut rows: Vec<Element<'_, Message>> = Vec::new();
             for stat in &self.stats {
                 let source = stat.source_subvolume.clone();
-                rows.push(
-                    settings::item(
-                        format!("{} ({} snapshots)", stat.source_subvolume, stat.snapshots),
-                        toggler(self.remove_sources.contains(&source)).on_toggle(move |_| {
-                            Message::SnapshotRemoveSourceToggled(source.clone())
-                        }),
-                    )
-                    .into(),
-                );
+                rows.push(settings::item(
+                    format!("{} ({} snapshots)", stat.source_subvolume, stat.snapshots),
+                    toggler(self.remove_sources.contains(&source))
+                        .on_toggle(move |_| Message::SnapshotRemoveSourceToggled(source.clone())),
+                ));
             }
-            rows.push(
-                settings::item(
-                    "Remove all for selected sources",
-                    button::text("Remove all").on_press_maybe(
-                        (!self.action_busy).then_some(Message::SnapshotRemoveAllRequested),
-                    ),
-                )
-                .into(),
-            );
+            rows.push(settings::item(
+                "Remove all for selected sources",
+                button::text("Remove all").on_press_maybe(
+                    (!self.action_busy).then_some(Message::SnapshotRemoveAllRequested),
+                ),
+            ));
             items.push(
                 settings::section()
                     .title("Stats / bulk remove")
@@ -393,7 +381,7 @@ impl SnapshotsState {
                 .into(),
         );
 
-        scrollable(column(items).spacing(16).padding(24)).into()
+        column(items).spacing(16).into()
     }
 }
 

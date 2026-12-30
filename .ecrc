@@ -12,6 +12,7 @@
     "tests/fixtures/fail2ban/",
     "packaging/",
     "tests/fixtures/aide/",
+    "LICENSES/",
     ".git/"
   ]
 }

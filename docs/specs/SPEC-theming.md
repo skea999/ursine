@@ -146,7 +146,7 @@ it; the drawing lives in its own repository/app.
 
 Keep every application's own title bar (headerbar, GNOME menus, Qt titlebar)
 visible. Remove the native buttons and make the buttons identical for every
-toolkit (GTK3/4, Qt, libcosmic, Electron):
+toolkit (GTK3/4, Qt, iced headerbar, Electron):
 
 - **niri (v1)**: four buttons on the title bar's top-right corner of **every
   window, focused or not**, right-to-left: close (rightmost), maximize,
@@ -176,11 +176,11 @@ surfaces from one user-session process**:
   surface per window**, anchored with top/left margins to that window's
   title-bar geometry, opaque background in the title-bar colour covering the
   native button area (this also "removes" buttons that no config can hide,
-  e.g. libcosmic header buttons), while the rest of the title bar and all
+  e.g. iced header buttons), while the rest of the title bar and all
   menus stay untouched and clickable underneath.
 - Window list, geometry, focus and open/close come from the niri event
   stream; actions via `niri msg action` (reference plugin's approach).
-- Rust + libcosmic/iced layer-shell (verified present in the pinned fork).
+- Rust + iced layer-shell in its own repository (stack chosen there).
 - Its own TOML config with hot reload, its own CI, v1 targets niri only;
   future backends limited to cosmic/kde/gnome (user decision).
 

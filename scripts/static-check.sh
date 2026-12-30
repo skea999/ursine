@@ -82,7 +82,7 @@ sast_group() {
   need gitleaks && run gitleaks detect --source "$ROOT" --log-opts=--all --redact --no-banner
   if need cargo-geiger; then
     step "cargo-geiger reports (compile-time unsafe_code=forbid is the gate)"
-    # GUI/daemon depend on libcosmic: unsafe_code=forbid covers them at compile time.
+    # GUI and daemon dependencies: unsafe_code=forbid covers our crates at compile time.
     for crate in ursine-api ursine-core; do
       cargo geiger --manifest-path "$ROOT/src/$crate/Cargo.toml" --all-features --output-format Json \
         >"$RUN_DIR/static/geiger-$crate.json" || STATUS=1

@@ -14,16 +14,16 @@ edition = "2021"
 license = "ISC"
 authors = ["skea999 <sket999@disroot.org>"]
 repository = "https://github.com/skea999/ursine"
-description = "Ursine control center: root daemon, shared protocol and libcosmic GUI"
+description = "Ursine control center: root daemon, shared protocol and iced GUI"
 readme = "README.md"
-keywords = ["linux", "system-administration", "nix", "cosmic", "daemon"]
+keywords = ["linux", "system-administration", "nix", "iced", "daemon"]
 categories = ["system-tools", "command-line-utilities"]
 
 [workspace.dependencies]
 ursine-api = { path = "src/ursine-api", version = "0.51.0-dev" }
 ursine-core = { path = "src/ursine-core", version = "0.51.0-dev" }
-# Same pin as the GUI: cosmic-theme writes the COSMIC config entries that all
-# libcosmic apps read (uniform theming target).
+# Theming target only: cosmic-theme/cosmic-config write COSMIC config entries
+# for COSMIC applications (uniform theming target; the GUI itself uses iced).
 cosmic-theme = { version = "1.0.0", git = "https://github.com/pop-os/libcosmic", rev = "430f3d48a97d8779f9c1985473912e594ccca1ae" }
 cosmic-config = { version = "1.0.0", git = "https://github.com/pop-os/libcosmic", rev = "430f3d48a97d8779f9c1985473912e594ccca1ae" }
 serde = { version = "1", features = ["derive"] }
