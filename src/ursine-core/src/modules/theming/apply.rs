@@ -190,27 +190,15 @@ fn gtk_settings(
     write_owned(home, &ini_path, merged.as_bytes(), uid, gid, copies)?;
 
     let css_path = dir.join("gtk.css");
-    let dank = dir.join("dank-colors.css");
     let gtk4 = dir_name == "gtk-4.0";
-    // gtk.css is OUR wrapper: it @imports the shell palette file (never
-    // rewritten — DMS/matugen keeps regenerating it) and adds what the
-    // shell does not provide: GTK3 legacy name aliases plus the uniform
-    // control restyle. Without a shell file (Wayle path) we generate the
-    // full palette ourselves.
-    let (css_body, note) = if dank.is_file() {
-        (
-            wrapper_css(gtk4, snap),
-            "settings.ini + gtk.css (imports shell palette)".to_string(),
-        )
-    } else {
-        (
-            gtk_css(snap, gtk4),
-            "settings.ini + gtk.css written".to_string(),
-        )
-    };
+    // Always write a self-contained palette. Shell files such as DMS's
+    // dank-colors.css are read only for the snapshot and never imported: an
+    // imported palette can omit tokens (accent_color, success/warning,
+    // backdrop/shade colors) and change independently of the snapshot.
+    let css_body = gtk_css(snap, gtk4);
     write_owned(home, &css_path, css_body.as_bytes(), uid, gid, copies)?;
     give_away(&css_path, uid, gid).ok();
-    Ok(Applied::Wrote(note))
+    Ok(Applied::Wrote("settings.ini + gtk.css written".to_string()))
 }
 
 /// Point size for propagated fonts: scaled 11pt, clamped to sane bounds.
@@ -219,101 +207,168 @@ fn font_point(scale: f64) -> u32 {
     (11.0 * scale).round().clamp(6.0, 32.0) as u32
 }
 
-/// Generated CSS: palette variables (shared by GTK3/GTK4) plus the uniform
-/// window-control restyle for the toolkit of this directory (`gtk4` selects
-/// the `windowcontrols` element, GTK3 the `.titlebutton` classes).
+/// Generated CSS: the complete palette for GTK3/GTK4 applications (all
+/// libadwaita named colors + GTK3 legacy aliases) plus the uniform
+/// window-control restyle (`gtk4` selects the `windowcontrols` element, GTK3
+/// the `.titlebutton` classes).
 fn gtk_css(snap: &ThemeSnapshot, gtk4: bool) -> String {
-    let c = &snap.colors;
-    let on_primary = contrast_on(&c.primary);
-    let on_error = contrast_on(&c.error);
-    let muted = mix(&c.background, &c.foreground, 0.55);
     let dark_word = if snap.dark { "dark" } else { "light" };
-    // Line array (not a continuation-literal): keeps every line at an even
-    // indent for editorconfig-checker.
     let mut lines = vec![
         CSS_MARKER.to_string(),
         format!("/* Palette source: {} */", snap.source.as_str()),
-        format!("@define-color theme_bg_color {};", c.background),
-        format!("@define-color theme_fg_color {};", c.foreground),
-        format!("@define-color theme_base_color {};", c.surface),
-        format!("@define-color theme_text_color {};", c.foreground),
-        format!("@define-color theme_selected_bg_color {};", c.primary),
-        format!("@define-color theme_selected_fg_color {on_primary};"),
-        format!("@define-color theme_unfocused_bg_color {};", c.background),
-        format!("@define-color theme_unfocused_fg_color {muted};"),
-        format!("@define-color theme_unfocused_base_color {};", c.surface),
-        format!("@define-color theme_unfocused_text_color {muted};"),
-        format!(
-            "@define-color theme_unfocused_selected_bg_color {};",
-            c.outline
-        ),
-        format!(
-            "@define-color theme_unfocused_selected_fg_color {};",
-            c.foreground
-        ),
-        format!("@define-color borders {};", c.outline),
-        format!("@define-color error_color {};", c.error),
-        format!("@define-color warning_color {};", c.warning),
-        format!("@define-color success_color {};", c.success),
-        format!("@define-color window_bg_color {};", c.background),
-        format!("@define-color window_fg_color {};", c.foreground),
-        format!("@define-color view_bg_color {};", c.surface),
-        format!("@define-color view_fg_color {};", c.foreground),
-        format!("@define-color headerbar_bg_color {};", c.background),
-        format!("@define-color headerbar_fg_color {};", c.foreground),
-        format!("@define-color sidebar_bg_color {};", c.surface),
-        format!("@define-color sidebar_fg_color {};", c.foreground),
-        format!("@define-color card_bg_color {};", c.surface),
-        format!("@define-color card_fg_color {};", c.foreground),
-        format!("@define-color dialog_bg_color {};", c.surface),
-        format!("@define-color dialog_fg_color {};", c.foreground),
-        format!("@define-color popover_bg_color {};", c.surface),
-        format!("@define-color popover_fg_color {};", c.foreground),
-        format!("@define-color accent_bg_color {};", c.primary),
-        format!("@define-color accent_fg_color {on_primary};"),
-        format!("@define-color destructive_bg_color {};", c.error),
-        format!("@define-color destructive_fg_color {on_error};"),
-        format!("@define-color error_bg_color {};", c.error),
-        format!("@define-color error_fg_color {on_error};"),
-        format!(":root {{ color-scheme: {dark_word}; }}"),
     ];
+    lines.extend(
+        gtk_palette_tokens(snap)
+            .into_iter()
+            .map(|(name, value)| format!("@define-color {name} {value};")),
+    );
+    lines.push(format!(":root {{ color-scheme: {dark_word}; }}"));
     lines.extend(control_rules(gtk4));
     format!("{}\n", lines.join("\n"))
 }
 
-/// Wrapper CSS when a shell palette file exists: import it (DMS keeps
-/// regenerating the file itself; we only reference it) and bridge the
-/// aliases the shell palette never defines. The dark preference comes from
-/// the snapshot (`color-scheme`) because the shell files omit it; success and
-/// warning complete the six-color palette that GTK/iced theme readers need.
-fn wrapper_css(gtk4: bool, snap: &ThemeSnapshot) -> String {
-    let dark_word = if snap.dark { "dark" } else { "light" };
-    let mut lines = vec![
-        CSS_MARKER.to_string(),
-        "/* Shell palette imported; never rewritten by Ursine */".to_string(),
-        "@import url(\"dank-colors.css\");".to_string(),
-        format!(":root {{ color-scheme: {dark_word}; }}"),
-        format!("@define-color success_color {};", snap.colors.success),
-        format!("@define-color warning_color {};", snap.colors.warning),
-    ];
-    if !gtk4 {
-        // GTK3 widgets (gtk-contained/Adwaita) read theme_* names;
-        // matugen/DMS defines the GTK4-style names only.
-        for (legacy, shell) in [
-            ("theme_bg_color", "window_bg_color"),
-            ("theme_fg_color", "window_fg_color"),
-            ("theme_base_color", "view_bg_color"),
-            ("theme_text_color", "view_fg_color"),
-            ("theme_selected_bg_color", "accent_bg_color"),
-            ("theme_selected_fg_color", "accent_fg_color"),
-        ] {
-            lines.push(format!("@define-color {legacy} @{shell};"));
-        }
-        lines.push("@define-color borders alpha(@window_fg_color, 0.2);".to_string());
-        lines.push("@define-color error_color @error_bg_color;".to_string());
-    }
-    lines.extend(control_rules(gtk4));
-    format!("{}\n", lines.join("\n"))
+/// Every named color GTK3/libadwaita applications read. The palette is
+/// self-contained so apps never fall back to theme defaults for a missing
+/// token when the shell palette changes or leaves tokens out.
+fn gtk_palette_tokens(snap: &ThemeSnapshot) -> Vec<(&'static str, String)> {
+    let c = &snap.colors;
+    let on_primary = contrast_on(&c.primary);
+    let on_error = contrast_on(&c.error);
+    let on_success = contrast_on(&c.success);
+    let on_warning = contrast_on(&c.warning);
+    let muted = mix(&c.background, &c.foreground, 0.55);
+    let shade = if snap.dark {
+        "rgba(0, 0, 6, 0.25)"
+    } else {
+        "rgba(0, 0, 6, 0.07)"
+    };
+    let headerbar_shade = if snap.dark {
+        "rgba(0, 0, 6, 0.36)"
+    } else {
+        "rgba(0, 0, 6, 0.12)"
+    };
+    let headerbar_darker_shade = if snap.dark {
+        "rgba(0, 0, 12, 0.9)"
+    } else {
+        "rgba(0, 0, 6, 0.12)"
+    };
+    let card_shade = if snap.dark {
+        "rgba(0, 0, 6, 0.36)"
+    } else {
+        "rgba(0, 0, 6, 0.07)"
+    };
+    let scrollbar_outline = if snap.dark {
+        "rgba(0, 0, 12, 0.95)"
+    } else {
+        "#ffffff"
+    };
+    vec![
+        ("accent_color", c.primary.clone()),
+        ("accent_bg_color", c.primary.clone()),
+        ("accent_fg_color", on_primary.clone()),
+        ("destructive_color", c.error.clone()),
+        ("destructive_bg_color", c.error.clone()),
+        ("destructive_fg_color", on_error.clone()),
+        ("success_color", c.success.clone()),
+        ("success_bg_color", c.success.clone()),
+        ("success_fg_color", on_success),
+        ("warning_color", c.warning.clone()),
+        ("warning_bg_color", c.warning.clone()),
+        ("warning_fg_color", on_warning),
+        ("error_color", c.error.clone()),
+        ("error_bg_color", c.error.clone()),
+        ("error_fg_color", on_error),
+        ("window_bg_color", c.background.clone()),
+        ("window_fg_color", c.foreground.clone()),
+        ("view_bg_color", c.surface.clone()),
+        ("view_fg_color", c.foreground.clone()),
+        ("headerbar_bg_color", c.background.clone()),
+        ("headerbar_fg_color", c.foreground.clone()),
+        ("headerbar_border_color", c.outline.clone()),
+        ("headerbar_backdrop_color", c.background.clone()),
+        ("headerbar_shade_color", headerbar_shade.to_string()),
+        (
+            "headerbar_darker_shade_color",
+            headerbar_darker_shade.to_string(),
+        ),
+        ("sidebar_bg_color", c.surface.clone()),
+        ("sidebar_fg_color", c.foreground.clone()),
+        ("sidebar_backdrop_color", c.surface.clone()),
+        ("sidebar_shade_color", shade.to_string()),
+        ("sidebar_border_color", c.outline.clone()),
+        ("secondary_sidebar_bg_color", c.background.clone()),
+        ("secondary_sidebar_fg_color", c.foreground.clone()),
+        ("secondary_sidebar_backdrop_color", c.background.clone()),
+        ("secondary_sidebar_shade_color", shade.to_string()),
+        ("secondary_sidebar_border_color", c.outline.clone()),
+        ("card_bg_color", c.surface.clone()),
+        ("card_fg_color", c.foreground.clone()),
+        ("card_shade_color", card_shade.to_string()),
+        ("dialog_bg_color", c.surface.clone()),
+        ("dialog_fg_color", c.foreground.clone()),
+        ("popover_bg_color", c.surface.clone()),
+        ("popover_fg_color", c.foreground.clone()),
+        ("popover_shade_color", shade.to_string()),
+        ("thumbnail_bg_color", c.surface.clone()),
+        ("thumbnail_fg_color", c.foreground.clone()),
+        ("overview_bg_color", c.surface.clone()),
+        ("overview_fg_color", c.foreground.clone()),
+        ("shade_color", shade.to_string()),
+        ("scrollbar_outline_color", scrollbar_outline.to_string()),
+        ("theme_bg_color", c.background.clone()),
+        ("theme_fg_color", c.foreground.clone()),
+        ("theme_base_color", c.surface.clone()),
+        ("theme_text_color", c.foreground.clone()),
+        ("theme_selected_bg_color", c.primary.clone()),
+        ("theme_selected_fg_color", on_primary),
+        ("theme_unfocused_bg_color", c.background.clone()),
+        ("theme_unfocused_fg_color", muted.clone()),
+        ("theme_unfocused_base_color", c.surface.clone()),
+        ("theme_unfocused_text_color", muted.clone()),
+        ("theme_unfocused_selected_bg_color", c.outline.clone()),
+        ("theme_unfocused_selected_fg_color", c.foreground.clone()),
+        ("borders", c.outline.clone()),
+        ("unfocused_borders", c.outline.clone()),
+        ("insensitive_bg_color", c.background.clone()),
+        ("insensitive_fg_color", muted.clone()),
+        ("insensitive_base_color", c.surface.clone()),
+        ("unfocused_insensitive_color", muted.clone()),
+        ("content_view_bg", c.surface.clone()),
+        ("text_view_bg", c.surface.clone()),
+        ("panel_bg_color", c.background.clone()),
+        ("panel_fg_color", c.foreground.clone()),
+        ("link_color", c.primary.clone()),
+        ("link_visited_color", mix(&c.primary, &c.secondary, 0.5)),
+        ("wm_bg_a", c.background.clone()),
+        ("wm_bg_b", mix(&c.background, &c.foreground, 0.06)),
+        ("wm_border", c.outline.clone()),
+        ("wm_borders_edge", mix(&c.background, &c.foreground, 0.5)),
+        ("wm_title", c.foreground.clone()),
+        ("wm_unfocused_title", muted),
+        ("wm_unfocused_border", c.outline.clone()),
+        ("wm_highlight", c.primary.clone()),
+        ("wm_shadow", shade.to_string()),
+        (
+            "wm_button_hover_color_a",
+            mix(&c.background, &c.foreground, 0.12),
+        ),
+        (
+            "wm_button_hover_color_b",
+            mix(&c.background, &c.foreground, 0.16),
+        ),
+        (
+            "wm_button_active_color_a",
+            mix(&c.background, &c.foreground, 0.2),
+        ),
+        (
+            "wm_button_active_color_b",
+            mix(&c.background, &c.foreground, 0.26),
+        ),
+        (
+            "wm_button_active_color_c",
+            mix(&c.background, &c.foreground, 0.32),
+        ),
+    ]
 }
 
 /// Uniform window-control restyle (shared by generated and wrapper CSS).
@@ -772,7 +827,7 @@ mod tests {
     }
 
     #[test]
-    fn gtk_css_imports_the_shell_palette_without_touching_it() {
+    fn gtk_css_generates_complete_palette_without_importing_shell_file() {
         let home = temp_home("gtk-dms");
         let dir = home.join(".config/gtk-3.0");
         std::fs::create_dir_all(&dir).unwrap();
@@ -786,24 +841,115 @@ mod tests {
         let detail = wrote(
             gtk_settings(&home, 0, 0, true, &snapshot(ThemeSource::Dms), "gtk-3.0", 3).unwrap(),
         );
-        assert!(detail.contains("imports shell palette"), "{detail}");
+        assert!(detail.contains("gtk.css written"), "{detail}");
         // The shell file itself is never rewritten…
         assert_eq!(
             std::fs::read_to_string(dir.join("dank-colors.css")).unwrap(),
             "@define-color window_bg_color #10140f;\n"
         );
-        // …while gtk.css becomes our wrapper: import + legacy aliases +
-        // marker + control restyle.
+        // …while gtk.css becomes a self-contained Ursine palette, never an import.
         let css = std::fs::read_to_string(dir.join("gtk.css")).unwrap();
         assert!(css.contains(CSS_MARKER), "{css}");
-        assert!(css.contains("@import url(\"dank-colors.css\")"), "{css}");
+        assert!(!css.contains("@import"), "{css}");
+        assert!(!css.contains("dank-colors"), "{css}");
         assert!(css.contains(":root { color-scheme: dark; }"), "{css}");
-        assert!(css.contains("@define-color success_color "), "{css}");
-        assert!(css.contains("@define-color warning_color "), "{css}");
         assert!(
-            css.contains("@define-color theme_bg_color @window_bg_color;"),
+            css.contains("@define-color theme_bg_color #10140f;"),
             "{css}"
         );
+        assert!(css.contains("@define-color accent_color #4caf50;"), "{css}");
+        for token in [
+            "accent_color",
+            "accent_bg_color",
+            "accent_fg_color",
+            "destructive_color",
+            "destructive_bg_color",
+            "destructive_fg_color",
+            "success_color",
+            "success_bg_color",
+            "success_fg_color",
+            "warning_color",
+            "warning_bg_color",
+            "warning_fg_color",
+            "error_color",
+            "error_bg_color",
+            "error_fg_color",
+            "window_bg_color",
+            "window_fg_color",
+            "view_bg_color",
+            "view_fg_color",
+            "headerbar_bg_color",
+            "headerbar_fg_color",
+            "headerbar_border_color",
+            "headerbar_backdrop_color",
+            "headerbar_shade_color",
+            "headerbar_darker_shade_color",
+            "sidebar_bg_color",
+            "sidebar_fg_color",
+            "sidebar_backdrop_color",
+            "sidebar_shade_color",
+            "sidebar_border_color",
+            "secondary_sidebar_bg_color",
+            "secondary_sidebar_fg_color",
+            "secondary_sidebar_backdrop_color",
+            "secondary_sidebar_shade_color",
+            "secondary_sidebar_border_color",
+            "card_bg_color",
+            "card_fg_color",
+            "card_shade_color",
+            "dialog_bg_color",
+            "dialog_fg_color",
+            "popover_bg_color",
+            "popover_fg_color",
+            "popover_shade_color",
+            "thumbnail_bg_color",
+            "thumbnail_fg_color",
+            "overview_bg_color",
+            "overview_fg_color",
+            "shade_color",
+            "scrollbar_outline_color",
+            "theme_bg_color",
+            "theme_fg_color",
+            "theme_base_color",
+            "theme_text_color",
+            "theme_selected_bg_color",
+            "theme_selected_fg_color",
+            "theme_unfocused_bg_color",
+            "theme_unfocused_fg_color",
+            "theme_unfocused_base_color",
+            "theme_unfocused_text_color",
+            "theme_unfocused_selected_bg_color",
+            "theme_unfocused_selected_fg_color",
+            "borders",
+            "unfocused_borders",
+            "insensitive_bg_color",
+            "insensitive_fg_color",
+            "insensitive_base_color",
+            "unfocused_insensitive_color",
+            "content_view_bg",
+            "text_view_bg",
+            "panel_bg_color",
+            "panel_fg_color",
+            "link_color",
+            "link_visited_color",
+            "wm_bg_a",
+            "wm_bg_b",
+            "wm_border",
+            "wm_borders_edge",
+            "wm_title",
+            "wm_unfocused_title",
+            "wm_unfocused_border",
+            "wm_highlight",
+            "wm_shadow",
+            "wm_button_hover_color_a",
+            "wm_button_hover_color_b",
+            "wm_button_active_color_a",
+            "wm_button_active_color_b",
+            "wm_button_active_color_c",
+        ] {
+            let needle = format!("@define-color {token} ");
+            assert_eq!(css.matches(&needle).count(), 1, "missing {token}:\n{css}");
+        }
         assert!(css.contains(".titlebar .titlebutton"), "{css}");
         let ini = std::fs::read_to_string(home.join(".config/gtk-3.0/settings.ini")).unwrap();
         assert!(ini.contains("gtk-decoration-layout=:minimize,maximize,close"));

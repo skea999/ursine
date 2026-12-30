@@ -1,9 +1,14 @@
 # Tasks — Ursine
 
-**Milestone**: v0.52.0-dev — DMS palette colors released in 0.51.2 (2026-12-30)
-**Updated**: 2026-12-30 (0.51.2 released)
+**Milestone**: v0.51.3 — complete generated GTK palette (2026-12-30)
+**Updated**: 2026-12-30 (0.51.3 released)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
+
+## Release 0.51.3 — complete generated GTK palette (2026-12-30)
+
+- [x] Ursine theming generates one complete self-contained `gtk.css` for GTK3/GTK4; never imports `dank-colors.css`. Covers all libadwaita named colors (`accent_color`, success/warning/destructive bg/fg/color sets, surfaces, borders, backdrops, shades, scrollbar outline, overview/thumbnail) plus GTK3 legacy aliases.
+- [ ] Tag, CI, release assets, nix pin.
 
 ## Release 0.51.2 — DMS palette colors (2026-12-30)
 

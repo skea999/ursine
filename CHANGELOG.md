@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.51.3] — 2026-12-30
+
+### Fixed
+
+- **GTK theming is now self-contained**: the theming apply writer generates one
+  complete `gtk.css` from the normalized snapshot for GTK3 and GTK4 instead of
+  importing `dank-colors.css`. The generated file defines every libadwaita
+  named color (including `accent_color`, success/warning/destructive bg/fg/color
+  sets, headerbar/sidebar/secondary sidebar/card/dialog/popover/thumbnail/
+  overview surfaces, borders, backdrops and shades) plus GTK3 legacy aliases
+  (`theme_*`, `insensitive_*`, `content_view_bg`, `panel_*`, `link_*`, `wm_*`).
+  Shell palette files are read only for the snapshot and never rewritten, and
+  apps no longer fall back to missing default tokens when a shell omits them.
+
 ## [0.51.2] — 2026-12-30
 
 ### Fixed

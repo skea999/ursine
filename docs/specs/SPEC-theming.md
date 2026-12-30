@@ -64,8 +64,8 @@ INI or env file.
 
 | # | Technology | Artifact | Gate |
 |---|---|---|---|
-| 1 | GTK3 | `~/.config/gtk-3.0/settings.ini` (`gtk-theme-name=adw-gtk3-dark` when installed — Adwaita GTK3 files are not shipped on the target systems and the stock fallback ignores palette colors; else `Adwaita` + font/icon/cursor/decoration layout); `gtk.css` is an Ursine-owned **wrapper** (real `/* */` marker — a leading `#` line is a CSS id selector and makes GTK discard the file) that `@import`s the shell `dank-colors.css` (shell file never rewritten) and adds GTK3 legacy name aliases (`theme_*` → shell palette) + control restyle; without a shell file the full palette is generated | always |
-| 2 | GTK4 | `settings.ini` + wrapper `gtk.css` (import of the shell palette + control restyle; no legacy aliases needed) | always |
+| 1 | GTK3 | `~/.config/gtk-3.0/settings.ini` (`gtk-theme-name=adw-gtk3-dark` when installed — Adwaita GTK3 files are not shipped on the target systems and the stock fallback ignores palette colors; else `Adwaita` + font/icon/cursor/decoration layout); `gtk.css` is an Ursine-owned **complete generated palette** (real `/* */` marker — a leading `#` line is a CSS id selector and makes GTK discard the file) covering every libadwaita named color (accent/destructive/success/warning/error backgrounds, fg and standalone colors; window/view/headerbar/sidebar/secondary-sidebar/card/dialog/popover/thumbnail/overview surfaces, borders, backdrops, shades, scrollbar outline) and GTK3 legacy aliases (`theme_*`, `insensitive_*`, `content_view_bg`, `panel_*`, `link_*`, `wm_*`) plus control restyle; never imports `dank-colors.css` (shell file never rewritten) | always |
+| 2 | GTK4 | `settings.ini` + complete generated `gtk.css` (same full libadwaita palette + legacy aliases; `:root` color-scheme + control restyle) | always |
 | 3 | GTK2 | `~/.gtkrc-2.0` (theme/font/icon/cursor) | always |
 | 4 | Qt5 | `~/.config/qt5ct/colors/ursine-<source>.conf` + `qt5ct.conf` `colorScheme=` | qt5ct config dir/tool present |
 | 5 | Qt6 | same under `~/.config/qt6ct/` | qt6ct present |
@@ -127,13 +127,14 @@ Notes:
   (checkbox); `theme_detect` reads the current state back from
   `settings.ini`, `theme_apply { show_minimize }` writes it into the GTK
   layout and the kwin letters (`IAX`/`AX`) — file-based only; no live gsettings (invariant 3: no D-Bus).
-- **Grafica**: the wrapper carries the uniform control restyle (size,
-  radius, palette alpha) in every case, and — decisive on GTK3 — the legacy
-  `theme_*` aliases that map the shell's GTK4-style palette onto GTK3
-  widgets (zim, eog, firewall-config, galculator chrome). `settings.ini` is
-  still written for environments where GtkSettings loads it; on sessions
-  where it is ignored (observed on the test VM's GTK3), `gtk.css` is the
-  effective channel. Rest of the stacks: palette-level similarity only.
+- **Grafica**: the self-contained `gtk.css` carries the complete named-color
+  palette, the uniform control restyle (size, radius, palette alpha) and —
+  decisive on GTK3 — the legacy `theme_*` aliases that map the shell's
+  GTK4-style palette onto GTK3 widgets (zim, eog, firewall-config, galculator
+  chrome). `settings.ini` is still written for environments where GtkSettings
+  loads it; on sessions where it is ignored (observed on the test VM's GTK3),
+  `gtk.css` is the effective channel. Rest of the stacks: palette-level
+  similarity only.
 
 ## Application title bar — `ursine-titlebar` (planned, separate repo)
 
