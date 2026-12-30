@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.51.2] — 2026-12-30
+
+### Fixed
+
+- **DMS/Matugen palettes now keep the shell accent**: `iced-headerbar` 0.4.3 / `iced-gtk-theme` 0.1.2 derive missing `success_color` (`primary`) and `warning_color` (`mix(error, primary, 0.5)`) when a palette omits them. Imported `dank-colors.css` palettes without those tokens now produce the custom tinted theme with the shell primary/selection color instead of falling back to stock iced Dark (default blue). Pinned `v0.4.3`.
+
 ## [0.51.1] — 2026-12-30
 
 ### Fixed

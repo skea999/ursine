@@ -1293,8 +1293,8 @@ dependencies = [
 
 [[package]]
 name = "iced-gtk-theme"
-version = "0.1.1"
-source = "git+https://github.com/skea999/iced-headerbar?tag=v0.4.2#5256dec50005579de59c9b288aeb15d21a50e64d"
+version = "0.1.2"
+source = "git+https://github.com/skea999/iced-headerbar?tag=v0.4.3#05118d2a33870ec3a4ba34a591d10310d2b7f2e5"
 dependencies = [
  "iced",
  "rustix 1.1.7",
@@ -1302,8 +1302,8 @@ dependencies = [
 
 [[package]]
 name = "iced-headerbar"
-version = "0.4.2"
-source = "git+https://github.com/skea999/iced-headerbar?tag=v0.4.2#5256dec50005579de59c9b288aeb15d21a50e64d"
+version = "0.4.3"
+source = "git+https://github.com/skea999/iced-headerbar?tag=v0.4.3#05118d2a33870ec3a4ba34a591d10310d2b7f2e5"
 dependencies = [
  "iced",
  "iced-gtk-theme",
@@ -3843,7 +3843,7 @@ checksum = "7dd6e30e90baa6f72411720665d41d89b9a3d039dc45b8faea1ddd07f617f6af"
 
 [[package]]
 name = "ursine"
-version = "0.52.0-dev"
+version = "0.51.2"
 dependencies = [
  "iced",
  "iced-gtk-theme",
@@ -3856,7 +3856,7 @@ dependencies = [
 
 [[package]]
 name = "ursine-api"
-version = "0.52.0-dev"
+version = "0.51.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3865,7 +3865,7 @@ dependencies = [
 
 [[package]]
 name = "ursine-core"
-version = "0.52.0-dev"
+version = "0.51.2"
 dependencies = [
  "cosmic-config",
  "cosmic-theme",
@@ -3886,7 +3886,7 @@ dependencies = [
 
 [[package]]
 name = "ursinectl"
-version = "0.52.0-dev"
+version = "0.51.2"
 dependencies = [
  "serde_json",
  "tokio",
@@ -3896,7 +3896,7 @@ dependencies = [
 
 [[package]]
 name = "ursined"
-version = "0.52.0-dev"
+version = "0.51.2"
 dependencies = [
  "tokio",
  "tracing",
@@ -4345,7 +4345,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

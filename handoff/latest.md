@@ -11,7 +11,7 @@ See `AGENTS.md` for project context and milestone history.
 **Status**: tag `v0.51.1` at `cc6f2ce`, push CI `52746200442` and tag CI `52746204539` green, release assets published (musl tarball + flake source), nix pin `724b159`; main now `0.52.0-dev`. Host retest pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
 
 - Root cause: DMS/Wayle GTK wrapper `gtk.css` only `@import`s `dank-colors.css`; the reader ignored imports, the shell palette omitted `success_color`/`warning_color`, and the wrapper had no `color-scheme`, so Ursine fell back to light while desktop-settings got a custom dark palette.
-- Upstream fix: `iced-headerbar` v0.4.2 / `iced-gtk-theme` 0.1.1 resolve local same-directory `@import`s safely and infer dark mode from background luminance when `color-scheme` is absent.
+- Upstream fix: `iced-headerbar` v0.4.3 / `iced-gtk-theme` 0.1.2 resolve local same-directory `@import`s safely and infer dark mode from background luminance when `color-scheme` is absent.
 - Ursine fix: GTK wrapper writes `:root { color-scheme: dark|light; }` and `success_color`/`warning_color` aliases; existing host wrapper already gets dark fallback from the imported palette, full palette after Apply.
 - Remaining: host retest after update; VM display smoke.
 
@@ -19,7 +19,7 @@ See `AGENTS.md` for project context and milestone history.
 
 **Status**: tag `v0.51.0` at `258916e`, push CI `52724682343` and tag CI `52724687251` green, release assets published (musl tarball + flake source), nix pin `69d7edd`; main now `0.52.0-dev`. Host acceptance pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
 
-- Replaced libcosmic with upstream iced 0.14, `iced-headerbar` 0.4.2 and `iced-gtk-theme` 0.1.1 (git tag `v0.4.2`, ADR 0002).
+- Replaced libcosmic with upstream iced 0.14, `iced-headerbar` 0.4.3 and `iced-gtk-theme` 0.1.2 (git tag `v0.4.3`, ADR 0002).
 - Full visual theme (GTK4 reader, extended palette, widget styles) comes from `iced-gtk-theme`; window chrome from `iced-headerbar`; `App` is an `iced::daemon` with explicit main/child window map.
 - Responsive desktop-settings shell: `640x480` minimum, `1080x720` default; wide `>= 900` (244 px text sidebar, 24 px padding, 1040 px centered card), compact `760..900` (64 px icon rail + tooltips, 16 px padding), narrow `< 760` (12 px padding, stacked shared form rows). Embedded monochrome SVG nav icons tinted from palette.
 - Child windows host confirmations, job output, package browsers/search results and generations; child resizes never change main mode. Copy controls preserve copyable errors and job output.

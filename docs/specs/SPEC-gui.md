@@ -7,7 +7,7 @@ The native frontend `ursine`: **iced** app, thin client of `ursined`. Responsive
 ## Tech Stack
 
 - **Upstream iced 0.14** (crates.io; `svg`, `wgpu`, `tiny-skia`, `wayland`, `tokio` features).
-- **`iced-headerbar` 0.4.2** (git tag `v0.4.2`) for the COSMIC-style window chrome and **`iced-gtk-theme` 0.1.1** for the complete app theme, GTK4 appearance reader and widget styles. Pinned in `src/ursine/Cargo.toml`.
+- **`iced-headerbar` 0.4.3** (git tag `v0.4.3`) for the COSMIC-style window chrome and **`iced-gtk-theme` 0.1.2** for the complete app theme, GTK4 appearance reader and widget styles. Pinned in `src/ursine/Cargo.toml`.
 - Decided 2026-12-30 (ADR 0002): upstream iced replaces the libcosmic git fork. No GTK/gdk-pixbuf/librsvg C parsers or D-Bus in the GUI process.
 - Responsive layout follows desktop-settings ADR 0008: main minimum `640x480`, default `1080x720`; wide `>= 900 px` (244 px text sidebar, 24 px padding, 1040 px centered card), compact `760..900 px` (64 px icon rail, 16 px padding, horizontal rows), narrow `< 760 px` (same rail, 12 px padding, stacked rows). Main width comes from iced `Opened`/`Resized` events; child windows never change the main mode.
 - Navigation uses embedded monochrome SVG icons in `src/ursine/assets/icons/nav/`, tinted from the shared palette; no icon-theme lookup.

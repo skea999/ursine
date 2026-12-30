@@ -5,6 +5,11 @@
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
 
+## Release 0.51.2 — DMS palette colors (2026-12-30)
+
+- [x] Upstream iced-headerbar 0.4.3 / iced-gtk-theme 0.1.2 derive missing DMS `success_color`/`warning_color`; imported palettes keep shell accent instead of default iced blue.
+- [x] Ursine pin updated to `v0.4.3`; release tag pending verification.
+
 ## Release 0.51.1 — dark theme fix (2026-12-30)
 
 - [x] Upstream iced-headerbar 0.4.2 / iced-gtk-theme 0.1.1: local CSS `@import` resolution + background-luminance dark inference.
