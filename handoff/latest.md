@@ -6,6 +6,15 @@
 See `state/session-state.json` for current goals, decisions, risks, and next actions.
 See `AGENTS.md` for project context and milestone history.
 
+## Release 0.51.2 — DMS palette colors (2026-12-30)
+
+**Status**: tag `v0.51.2` at `3d7406d`, push CI `52773252571` and tag CI `52773258264` green, release assets published, nix pin `c564e17`; main now `0.52.0-dev`. Host retest pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
+
+- Root cause of the blue selection: the Ursine/DMS wrapper palette (`dank-colors.css`) omits `success_color`/`warning_color`; after the import/dark fix the reader still rejected the partial palette and fell back to stock iced `Dark` (default blue), not the shell palette.
+- Upstream fix: `iced-headerbar` v0.4.3 / `iced-gtk-theme` 0.1.2 derive `success = primary` and `warning = mix(error, primary, 0.5)` (same as the shell snapshot), so imported DMS palettes produce the custom tinted theme with the shell primary/selection accent.
+- Pin bump only in Ursine (`v0.4.3`); wrapper already writes aliases after Apply. desktop-settings released `v0.76.2` for the same fix.
+- Remaining: host retest after update; VM display smoke.
+
 ## Release 0.51.1 — dark theme fix (2026-12-30)
 
 **Status**: tag `v0.51.1` at `cc6f2ce`, push CI `52746200442` and tag CI `52746204539` green, release assets published (musl tarball + flake source), nix pin `724b159`; main now `0.52.0-dev`. Host retest pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
@@ -19,7 +28,7 @@ See `AGENTS.md` for project context and milestone history.
 
 **Status**: tag `v0.51.0` at `258916e`, push CI `52724682343` and tag CI `52724687251` green, release assets published (musl tarball + flake source), nix pin `69d7edd`; main now `0.52.0-dev`. Host acceptance pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
 
-- Replaced libcosmic with upstream iced 0.14, `iced-headerbar` 0.4.3 and `iced-gtk-theme` 0.1.2 (git tag `v0.4.3`, ADR 0002).
+- Replaced libcosmic with upstream iced 0.14, `iced-headerbar` 0.4.1 and `iced-gtk-theme` 0.1.0 (git tag `v0.4.1`, ADR 0002).
 - Full visual theme (GTK4 reader, extended palette, widget styles) comes from `iced-gtk-theme`; window chrome from `iced-headerbar`; `App` is an `iced::daemon` with explicit main/child window map.
 - Responsive desktop-settings shell: `640x480` minimum, `1080x720` default; wide `>= 900` (244 px text sidebar, 24 px padding, 1040 px centered card), compact `760..900` (64 px icon rail + tooltips, 16 px padding), narrow `< 760` (12 px padding, stacked shared form rows). Embedded monochrome SVG nav icons tinted from palette.
 - Child windows host confirmations, job output, package browsers/search results and generations; child resizes never change main mode. Copy controls preserve copyable errors and job output.

@@ -1,14 +1,15 @@
 # Tasks — Ursine
 
-**Milestone**: v0.52.0-dev — dark theme fix released in 0.51.1 (2026-12-30)
-**Updated**: 2026-12-30 (0.51.1 released)
+**Milestone**: v0.52.0-dev — DMS palette colors released in 0.51.2 (2026-12-30)
+**Updated**: 2026-12-30 (0.51.2 released)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
 
 ## Release 0.51.2 — DMS palette colors (2026-12-30)
 
 - [x] Upstream iced-headerbar 0.4.3 / iced-gtk-theme 0.1.2 derive missing DMS `success_color`/`warning_color`; imported palettes keep shell accent instead of default iced blue.
-- [x] Ursine pin updated to `v0.4.3`; release tag pending verification.
+- [x] Ursine pin updated to `v0.4.3`; tag `v0.51.2` (`3d7406d`), push/tag CI green (`52773252571`/`52773258264`), release assets published, nix pin `c564e17`.
+- [ ] Re-test theme colors on host after update (user runs `scripts/test-host.sh`).
 
 ## Release 0.51.1 — dark theme fix (2026-12-30)
 
