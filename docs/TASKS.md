@@ -1,6 +1,6 @@
 # Tasks — Ursine
 
-**Milestone**: v0.51.0 — iced GUI switch (2026-12-30)
+**Milestone**: v0.52.0-dev — dark theme fix released in 0.51.1 (2026-12-30)
 **Updated**: 2026-12-30 (0.51.1 released)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
@@ -9,7 +9,8 @@
 
 - [x] Upstream iced-headerbar 0.4.2 / iced-gtk-theme 0.1.1: local CSS `@import` resolution + background-luminance dark inference.
 - [x] Ursine GTK wrapper writes `:root { color-scheme }`, `success_color`, `warning_color`.
-- [ ] Re-test dark theme on host after release/update.
+- [x] Tag `v0.51.1` (`cc6f2ce`), push/tag CI green (`52746200442`/`52746204539`), release assets published, nix pin `724b159`.
+- [ ] Re-test dark theme on host after update (user runs `scripts/test-host.sh`).
 
 ## Release 0.51.0 — iced toolkit switch (2026-12-30)
 

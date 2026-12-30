@@ -1,6 +1,6 @@
 {
   "goal": "Ursine \u2014 FeralOS complete control center (Webmin-style): root daemon + iced GUI (v1), full module coverage (v2), OIDC+web (v3, memory-safe stack), Incus UI (v4), ZFS+Pirateus (v5), multi-distro (v6). Intent source of truth: docs/intent/ursine.md.",
-  "status": "0.52.0-dev in tree: dark-theme fix after 0.51.0: iced-headerbar v0.4.2 / iced-gtk-theme 0.1.1 resolve local CSS @import and infer dark mode from background luminance; Ursine theming wrapper writes :root color-scheme plus success_color/warning_color aliases. Local check green; upstream CI running; no new Ursine tag yet.",
+  "status": "v0.51.1 RELEASED (tag v0.51.1 at cc6f2ce, push CI 52746200442 and tag CI 52746204539 green, release assets published, nix pin 724b159). Main at 0.52.0-dev. Dark theme fix: iced-headerbar 0.4.2 / iced-gtk-theme 0.1.1 CSS @import + background-luminance dark inference; Ursine wrapper color-scheme + success/warning aliases. Host retest pending scripts/test-host.sh (user-run).",
   "active_goals": [
     "RELEASE 0.22.0 (2026-10-29): GTK3 chain + eog/galculator targets + minimize toggle + log viewer; gate green; tagged for nix release and VM smoke.",
     "v0.18.4 INIT HARDENING (2026-10-26): PID1/init detection, root-owned daemon/PAM copies, dinit unit idempotency/stale cleanup, install.sh dinit defaults/restart, CI regression coverage. Review-closed; tag pending in this release commit.",

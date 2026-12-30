@@ -6,14 +6,14 @@
 See `state/session-state.json` for current goals, decisions, risks, and next actions.
 See `AGENTS.md` for project context and milestone history.
 
-## 0.52.0-dev — dark theme fix (2026-12-30)
+## Release 0.51.1 — dark theme fix (2026-12-30)
 
-**Status**: upstream `iced-headerbar` v0.4.2 / `iced-gtk-theme` 0.1.1 tagged and pushed; Ursine pin updated, local `scripts/dev.sh check` green; no new Ursine release tag yet.
+**Status**: tag `v0.51.1` at `cc6f2ce`, push CI `52746200442` and tag CI `52746204539` green, release assets published (musl tarball + flake source), nix pin `724b159`; main now `0.52.0-dev`. Host retest pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
 
 - Root cause: DMS/Wayle GTK wrapper `gtk.css` only `@import`s `dank-colors.css`; the reader ignored imports, the shell palette omitted `success_color`/`warning_color`, and the wrapper had no `color-scheme`, so Ursine fell back to light while desktop-settings got a custom dark palette.
-- Upstream fix: bounded local same-directory `@import` resolution (8 levels, 16 files, 4 MiB; traversal/absolute/symlink/non-regular rejected) and dark inference from background luminance when `color-scheme` is absent.
+- Upstream fix: `iced-headerbar` v0.4.2 / `iced-gtk-theme` 0.1.1 resolve local same-directory `@import`s safely and infer dark mode from background luminance when `color-scheme` is absent.
 - Ursine fix: GTK wrapper writes `:root { color-scheme: dark|light; }` and `success_color`/`warning_color` aliases; existing host wrapper already gets dark fallback from the imported palette, full palette after Apply.
-- Remaining: host retest after release/installation; VM display smoke.
+- Remaining: host retest after update; VM display smoke.
 
 ## Release 0.51.0 — iced GUI switch (2026-12-30)
 
