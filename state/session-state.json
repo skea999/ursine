@@ -1,6 +1,6 @@
 {
   "goal": "Ursine \u2014 FeralOS complete control center (Webmin-style): root daemon + iced GUI (v1), full module coverage (v2), OIDC+web (v3, memory-safe stack), Incus UI (v4), ZFS+Pirateus (v5), multi-distro (v6). Intent source of truth: docs/intent/ursine.md.",
-  "status": "v0.51.2 RELEASED (tag v0.51.2 at 3d7406d, push CI 52773252571 and tag CI 52773258264 green, release assets published, nix pin c564e17). Main at 0.52.0-dev. DMS palette fix: iced-headerbar 0.4.3 / iced-gtk-theme 0.1.2 derive missing success_color=primary and warning_color=mix(error,primary,0.5), so imported dank-colors palettes produce the custom tinted theme with the shell accent instead of stock iced Dark blue. Host retest pending scripts/test-host.sh (user-run).",
+  "status": "v0.51.3 RELEASED (tag v0.51.3 at 9ad5d3d, push CI 52805726552 and tag CI 52805731583 green, release assets published, nix pin 2db3881). Main at 0.52.0-dev. Complete self-contained GTK palette generator: all libadwaita named colors + GTK3 legacy aliases, no @import of dank-colors.css. Same generator released in desktop-settings v0.76.3. Host retest pending scripts/test-host.sh (user-run).",
   "active_goals": [
     "RELEASE 0.22.0 (2026-10-29): GTK3 chain + eog/galculator targets + minimize toggle + log viewer; gate green; tagged for nix release and VM smoke.",
     "v0.18.4 INIT HARDENING (2026-10-26): PID1/init detection, root-owned daemon/PAM copies, dinit unit idempotency/stale cleanup, install.sh dinit defaults/restart, CI regression coverage. Review-closed; tag pending in this release commit.",
@@ -15,12 +15,13 @@
     "Nix package chain 2026-10-21: `ursine` -> `ursined` -> `ursine-activate`; daemon owns tools/packaging. Profile discovery is generic via SUDO_HOME/SUDO_USER/default. Staged tests and Nix checks green; host service activation pending root."
   ],
   "next_actions": [
-    "Retest theme colors on host after updating to 0.51.2 or 0.76.2 (custom tinted palette with shell accent; no default iced blue selection).",
+    "Retest complete generated theme on host after updating to 0.51.3 or 0.76.3 (Theming Apply writes full self-contained gtk.css; check GTK3/GTK4 apps use accent and all surfaces).",
     "User: run scripts/test-host.sh after the tag (release acceptance; agents never modify the host).",
     "VM display smoke: header drag/minimize/maximize/close, child window lifecycle, wide/compact/narrow resize, GTK4 theme refresh, copyable errors/job output.",
     "Wayle-host theming smoke (matugen cache; host is DMS) and FeralOS complete-security smoke (tracee_events, auditd_status, wallpaper_set, five security screens)."
   ],
   "key_decisions": [
+    "COMPLETE GTK PALETTE (2026-12-30): theming apply always writes a self-contained gtk.css from the normalized snapshot for GTK3/GTK4; never imports dank-colors.css. Defines all libadwaita named colors (accent/destructive/success/warning/error bg/fg/color, window/view/headerbar/sidebar/secondary-sidebar/card/dialog/popover/thumbnail/overview, border/backdrop/shade/scrollbar outline) plus GTK3 legacy aliases (theme_*, insensitive_*, content_view_bg, panel_*, link_*, wm_*). Ursine 0.51.3 and desktop-settings 0.76.3.",
     "DMS PALETTE COLORS (2026-12-30): iced-headerbar v0.4.3 / iced-gtk-theme 0.1.2 derive missing success_color (= primary) and warning_color (= mix(error, primary, 0.5)) like the shell snapshot; imported DMS/Matugen palettes lacking them now become the custom tinted theme instead of falling back to stock iced Dark (blue selection). Ursine pinned v0.4.3 and released 0.51.2; desktop-settings released 0.76.2.",
     "DARK THEME FIX (2026-12-30): iced-headerbar v0.4.2 / iced-gtk-theme 0.1.1 resolve local same-directory CSS @import files with bounded no-follow reads and infer dark mode from background luminance when color-scheme is absent. Ursine GTK theming wrapper now writes :root { color-scheme: dark|light; } and success_color/warning_color (DMS palette omits them).",
     "V3 WEB FRONTEND STACK (2026-12-30, owner decision): the v3 web frontend (`ursine-web`) uses iced, matching the desktop GUI stack; browser delivery/build design deferred to v3 (SPEC-web updated).",

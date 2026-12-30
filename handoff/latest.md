@@ -6,6 +6,15 @@
 See `state/session-state.json` for current goals, decisions, risks, and next actions.
 See `AGENTS.md` for project context and milestone history.
 
+## Release 0.51.3 — complete generated GTK palette (2026-12-30)
+
+**Status**: tag `v0.51.3` at `9ad5d3d`, push CI `52805726552` and tag CI `52805731583` green, release assets published, nix pin `2db3881`; main now `0.52.0-dev`. Host retest pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
+
+- Theming now always generates one complete self-contained `gtk.css` from the snapshot for GTK3 and GTK4; `wrapper_css`/`@import "dank-colors.css"` removed. DMS/shell palette files remain read-only snapshot inputs and are never rewritten or imported.
+- The palette defines every libadwaita named color (accent/destructive/success/warning/error bg/fg/color sets; window/view/headerbar/sidebar/secondary-sidebar/card/dialog/popover/thumbnail/overview surfaces; borders, backdrops, shades, scrollbar outline) plus GTK3 legacy aliases (`theme_*`, `insensitive_*`, `content_view_bg`, `panel_*`, `link_*`, `wm_*`) and existing `:root` color-scheme + control restyle.
+- Same complete generator shipped in desktop-settings `v0.76.3`; tests assert every token appears exactly once and no `@import`.
+- Remaining: host retest after update; VM display smoke.
+
 ## Release 0.51.2 — DMS palette colors (2026-12-30)
 
 **Status**: tag `v0.51.2` at `3d7406d`, push CI `52773252571` and tag CI `52773258264` green, release assets published, nix pin `c564e17`; main now `0.52.0-dev`. Host retest pending: user runs `scripts/test-host.sh` after the tag (agents never modify the host).
