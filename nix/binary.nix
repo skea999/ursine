@@ -9,8 +9,8 @@
 # as the manual fallback.
 #   sha256sum ursine-<ver>-x86_64-musl.tar.gz
 {
-  version = "0.51.3";
-  url = "https://github.com/skea999/ursine/releases/download/v0.51.3/ursine-v0.51.3-x86_64-musl.tar.gz";
+  version = "0.51.4";
+  url = "https://github.com/skea999/ursine/releases/download/v0.51.4/ursine-v0.51.4-x86_64-musl.tar.gz";
   # sha256 of the tarball (hex, as printed by sha256sum)
-  sha256 = "fe01f876dc7d8d35ad628c0f39a1caf48c5841e1c8e324240c8a8d5e4ff5d7c9";
+  sha256 = "e38e0f765e209ca1a90d5f042b2ef0b2864a3931c6f4f63b4078233246da65cd";
 }
