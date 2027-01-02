@@ -1,6 +1,6 @@
 {
   "goal": "Ursine \u2014 FeralOS complete control center (Webmin-style): root daemon + iced GUI (v1), full module coverage (v2), OIDC+web (v3, memory-safe stack), Incus UI (v4), ZFS+Pirateus (v5), multi-distro (v6). Intent source of truth: docs/intent/ursine.md.",
-  "status": "v0.51.4 RELEASED (tag v0.51.4 at 052646f, push CI 52817617989 and tag CI 52817623451 green, release assets published, nix pin c2f1f6e). Main at 0.52.0-dev. Responsive sidebar width refresh: actual window::size queried on open/focus + resize events; compact/narrow (<900 px) selects 64 px icon rail (same breakpoints/code as desktop-settings). Host retest pending.",
+  "status": "v0.51.5 RELEASED (tag v0.51.5 at ef1b313, push CI 53227020661 and tag CI 53227023442 green, release assets published, nix pin 3480b8e). Main at 0.52.0-dev. Restored iced window application_id org.feralos.Ursine + desktop StartupWMClass so ashell Dock resolves icon. Host retest pending.",
   "active_goals": [
     "RELEASE 0.22.0 (2026-10-29): GTK3 chain + eog/galculator targets + minimize toggle + log viewer; gate green; tagged for nix release and VM smoke.",
     "v0.18.4 INIT HARDENING (2026-10-26): PID1/init detection, root-owned daemon/PAM copies, dinit unit idempotency/stale cleanup, install.sh dinit defaults/restart, CI regression coverage. Review-closed; tag pending in this release commit.",
@@ -21,6 +21,7 @@
     "Wayle-host theming smoke (matugen cache; host is DMS) and FeralOS complete-security smoke (tracee_events, auditd_status, wallpaper_set, five security screens)."
   ],
   "key_decisions": [
+    "DOCK ICON IDENTITY (2027-01-02): iced main/child windows set Linux application_id/WM_CLASS org.feralos.Ursine (previously empty after libcosmic migration); desktop entry adds StartupWMClass. Restores ashell Dock icon.",
     "RESPONSIVE SIDEBAR WIDTH (2026-12-30): Ursine and desktop-settings share wide >=900 / compact 760-899 / narrow <760 breakpoints and the same 64 px icon rail. Ursine now refreshes window width via window::size on open and focus in addition to window resize events (0.51.4) to handle compositor-constrained initial sizes.",
     "COMPLETE GTK PALETTE (2026-12-30): theming apply always writes a self-contained gtk.css from the normalized snapshot for GTK3/GTK4; never imports dank-colors.css. Defines all libadwaita named colors (accent/destructive/success/warning/error bg/fg/color, window/view/headerbar/sidebar/secondary-sidebar/card/dialog/popover/thumbnail/overview, border/backdrop/shade/scrollbar outline) plus GTK3 legacy aliases (theme_*, insensitive_*, content_view_bg, panel_*, link_*, wm_*). Ursine 0.51.3 and desktop-settings 0.76.3.",
     "DMS PALETTE COLORS (2026-12-30): iced-headerbar v0.4.3 / iced-gtk-theme 0.1.2 derive missing success_color (= primary) and warning_color (= mix(error, primary, 0.5)) like the shell snapshot; imported DMS/Matugen palettes lacking them now become the custom tinted theme instead of falling back to stock iced Dark (blue selection). Ursine pinned v0.4.3 and released 0.51.2; desktop-settings released 0.76.2.",

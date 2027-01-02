@@ -6,6 +6,13 @@
 See `state/session-state.json` for current goals, decisions, risks, and next actions.
 See `AGENTS.md` for project context and milestone history.
 
+## Release 0.51.5 — Ursine Dock icon identity (2027-01-02)
+
+**Status**: tag `v0.51.5` at `ef1b313`, push CI `53227020661` and tag CI `53227023442` green, release assets published, nix pin `3480b8e`; main now `0.52.0-dev`. Host retest pending: update and check ashell Dock icon.
+
+- iced windows now set Linux Wayland `application_id` / X11 WM_CLASS to `org.feralos.Ursine` (matching desktop entry and icon); `packaging/org.feralos.Ursine.desktop` adds `StartupWMClass=org.feralos.Ursine`. This restores the `APP_ID` lost in the libcosmic-to-iced migration so the ashell Dock resolves the Ursine icon.
+- Regression tests cover window settings/application id and desktop-entry/icon agreement.
+
 ## Release 0.51.4 — responsive sidebar width refresh (2026-12-30)
 
 **Status**: tag `v0.51.4` at `052646f`, push CI `52817617989` and tag CI `52817623451` green, release assets published, nix pin `c2f1f6e`; main now `0.52.0-dev`. Host retest pending: user updates and checks compact/narrow width.

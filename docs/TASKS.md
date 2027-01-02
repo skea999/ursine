@@ -1,14 +1,15 @@
 # Tasks — Ursine
 
-**Milestone**: v0.51.5 — Ursine Dock icon identity (2027-01-02)
-**Updated**: 2027-01-02 (0.51.5 release)
+**Milestone**: v0.52.0-dev — 0.51.5 Dock icon identity released (2027-01-02)
+**Updated**: 2027-01-02 (0.51.5 released)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
 
 ## Release 0.51.5 — Ursine Dock icon identity (2027-01-02)
 
 - [x] Set Linux Wayland `application_id` / X11 WM_CLASS to `org.feralos.Ursine` on the iced main and child windows; add `StartupWMClass=org.feralos.Ursine` to the desktop entry and assert window/desktop/icon agreement in tests.
-- [ ] Tag `v0.51.5`, verify push/tag CI + release assets + nix pin.
+- [x] Tag `v0.51.5` (`ef1b313`), push/tag CI green (`53227020661`/`53227023442`), release assets published, nix pin `3480b8e`.
+- [ ] Retest ashell Dock icon on host after updating (user-run).
 
 ## Release 0.51.4 — responsive sidebar width refresh (2026-12-30)
 
