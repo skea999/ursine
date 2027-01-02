@@ -1,9 +1,14 @@
 # Tasks — Ursine
 
-**Milestone**: v0.52.0-dev — responsive sidebar width refresh released in 0.51.4 (2026-12-30)
-**Updated**: 2026-12-30 (0.51.4 released)
+**Milestone**: v0.51.5 — Ursine Dock icon identity (2027-01-02)
+**Updated**: 2027-01-02 (0.51.5 release)
 **Workflow rule (binding)**: backend first, frontend immediately, same feature. No next feature until daemon + frontend reach parity.
 **UI rule (binding)**: patterns from cosmic-settings (structure), Webmin (action coverage), Cockpit (gating/status/confirmations).
+
+## Release 0.51.5 — Ursine Dock icon identity (2027-01-02)
+
+- [x] Set Linux Wayland `application_id` / X11 WM_CLASS to `org.feralos.Ursine` on the iced main and child windows; add `StartupWMClass=org.feralos.Ursine` to the desktop entry and assert window/desktop/icon agreement in tests.
+- [ ] Tag `v0.51.5`, verify push/tag CI + release assets + nix pin.
 
 ## Release 0.51.4 — responsive sidebar width refresh (2026-12-30)
 

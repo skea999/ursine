@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.51.5] — 2027-01-02
+
+### Fixed
+
+- **The ashell Dock now resolves the Ursine icon again**: the iced main and
+  child windows set the Linux Wayland application id (and X11 WM_CLASS) to
+  `org.feralos.Ursine`, matching `org.feralos.Ursine.desktop` and its icon.
+  The libcosmic-to-iced migration in 0.51.0 dropped the old explicit app id,
+  so Niri reported an empty app id and the dock fell back to a generic glyph.
+- `packaging/org.feralos.Ursine.desktop` now declares
+  `StartupWMClass=org.feralos.Ursine`. Regression tests assert the window
+  application id and desktop-entry/icon agreement.
+
 ## [0.51.4] — 2026-12-30
 
 ### Fixed

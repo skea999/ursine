@@ -78,6 +78,9 @@ struct Session {
 }
 
 /// One `job_output` poll page (mirrors the daemon's poll cap).
+/// Wayland application id / X11 `WM_CLASS` matching the desktop entry and icon.
+const APP_ID: &str = "org.feralos.Ursine";
+
 const JOB_POLL_PAGE_BYTES: u64 = 64 * 1024;
 /// Scrollable id for the job output box (snap-to-bottom on new lines).
 const JOB_SCROLL_ID: &str = "ursine-job-output";
@@ -874,6 +877,20 @@ fn appearance_fingerprint() -> Option<AppearanceFingerprint> {
     })
 }
 
+fn platform_specific() -> window::settings::PlatformSpecific {
+    #[cfg(target_os = "linux")]
+    {
+        window::settings::PlatformSpecific {
+            application_id: APP_ID.to_owned(),
+            ..window::settings::PlatformSpecific::default()
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        window::settings::PlatformSpecific::default()
+    }
+}
+
 fn main_window_settings(appearance: &Gtk4Appearance) -> window::Settings {
     window::Settings {
         size: Size::new(ui::MAIN_WINDOW_WIDTH, ui::MAIN_WINDOW_HEIGHT),
@@ -883,6 +900,7 @@ fn main_window_settings(appearance: &Gtk4Appearance) -> window::Settings {
         exit_on_close_request: false,
         closeable: appearance.buttons.contains(WindowButton::Close),
         minimizable: appearance.buttons.contains(WindowButton::Minimize),
+        platform_specific: platform_specific(),
         ..window::Settings::default()
     }
 }
@@ -896,6 +914,7 @@ fn child_window_settings(appearance: &Gtk4Appearance, size: (f32, f32)) -> windo
         exit_on_close_request: false,
         closeable: appearance.buttons.contains(WindowButton::Close),
         minimizable: appearance.buttons.contains(WindowButton::Minimize),
+        platform_specific: platform_specific(),
         ..window::Settings::default()
     }
 }
@@ -8558,6 +8577,28 @@ mod tests {
         assert_eq!(child.min_size, Some(Size::new(260.0, 160.0)));
         assert!(!child.decorations);
         assert!(child.transparent);
+
+        #[cfg(target_os = "linux")]
+        {
+            assert_eq!(
+                main_window_settings(&appearance)
+                    .platform_specific
+                    .application_id,
+                "org.feralos.Ursine"
+            );
+            assert_eq!(child.platform_specific.application_id, "org.feralos.Ursine");
+        }
+    }
+
+    #[test]
+    fn desktop_entry_matches_window_application_id_and_icon() {
+        let entry = include_str!("../../../packaging/org.feralos.Ursine.desktop");
+        assert!(entry.contains("Icon=org.feralos.Ursine"));
+        assert!(entry.contains("StartupWMClass=org.feralos.Ursine"));
+        assert!(entry.contains("Exec=ursine"));
+        assert!(Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../packaging/icons/org.feralos.Ursine.svg")
+            .is_file());
     }
 
     #[test]

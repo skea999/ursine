@@ -8,4 +8,5 @@ Icon=org.feralos.Ursine
 Terminal=false
 Categories=Settings;
 Keywords=FeralOS;admin;system;settings;packages;services;disks;users;
+StartupWMClass=org.feralos.Ursine
 StartupNotify=true
